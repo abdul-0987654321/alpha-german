@@ -28,6 +28,8 @@ import {
   createPost,
   updatePost,
   deletePost,
+  hasPersistedWebhookEvent,
+  recordPersistedWebhookEvent,
 } from './src/store.js';
 import { generateCaption } from './src/openai.js';
 import {
@@ -98,14 +100,30 @@ app.post('/webhooks/zernio', express.raw({ type: 'application/json' }), async (r
     return res.status(400).json({ error: 'Ungültiges JSON.' });
   }
 
+  const eventType = String(eventHeader || payload.event || payload.type || '').toLowerCase();
+
   if (eventId) {
+    try {
+      const alreadyRecorded = await hasPersistedWebhookEvent(String(eventId));
+      if (alreadyRecorded) {
+        markWebhookEventProcessed(String(eventId));
+        return res.status(200).json({ received: true, duplicate: true });
+      }
+    } catch (dedupErr) {
+      console.warn('Webhook-Deduplizierung Warnung:', dedupErr.message);
+    }
     markWebhookEventProcessed(String(eventId));
   }
 
   // Acknowledge within 5 seconds immediately, then process store update
   res.status(200).json({ received: true });
 
-  const eventType = String(eventHeader || payload.event || payload.type || '').toLowerCase();
+  if (eventId) {
+    recordPersistedWebhookEvent(String(eventId), eventType).catch((err) => {
+      console.warn('WebhookEvents Speichern fehlgeschlagen:', err.message);
+    });
+  }
+
   const postPayload = payload.post || payload.data?.post || payload.data || {};
   const zernioPostId = postPayload._id || postPayload.id || payload.postId || '';
 

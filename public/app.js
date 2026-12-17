@@ -98,6 +98,7 @@ const I18N = {
     pillNoAccount: 'Kein Konto verknüpft',
     pillReady: 'Bereit',
     pillNotSetup: 'Nicht eingerichtet',
+    pillStorageSheets: 'Verbunden (Google Sheets)',
     pillLocalDev: 'Lokal (Testbetrieb)',
     pillError: 'Fehler',
     zernioNotConfigured: 'Zernio ist noch nicht eingerichtet. Bitte API-Schlüssel hinterlegen.',
@@ -209,6 +210,7 @@ const I18N = {
     pillNoAccount: 'No account linked',
     pillReady: 'Ready',
     pillNotSetup: 'Not configured',
+    pillStorageSheets: 'Connected (Google Sheets)',
     pillLocalDev: 'Local (Dev Mode)',
     pillError: 'Error',
     zernioNotConfigured: 'Zernio is not configured yet. Add ZERNIO_API_KEY in environment variables.',
@@ -1171,7 +1173,7 @@ function renderStatus(data) {
   const storagePill = document.getElementById('storageStatusPill');
   const storageDetail = document.getElementById('storageStatusDetail');
   if (data.storage?.mode === 'sheets' && data.storage?.connected) {
-    setPill(storagePill, true, t('pillConnected'));
+    setPill(storagePill, true, t('pillStorageSheets'));
     storageDetail.textContent = t('storageSheetsOk');
   } else if (data.storage?.mode === 'local') {
     setPill(storagePill, false, t('pillConnected'), t('pillLocalDev'));

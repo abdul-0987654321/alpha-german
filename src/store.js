@@ -1,35 +1,9 @@
 import fs from 'fs/promises';
 import path from 'path';
 import crypto from 'crypto';
-import { GoogleAuth } from 'google-auth-library';
 import { config } from './config.js';
 
 const LOCAL_STORE_PATH = path.resolve(process.cwd(), 'data', 'store.json');
-
-const POST_HEADERS = [
-  'id',
-  'zernioPostId',
-  'status',
-  'caption',
-  'mediaUrl',
-  'mediaType',
-  'platforms',
-  'scheduledFor',
-  'createdAt',
-  'updatedAt',
-  'errorMessage',
-  'canvaDesignId',
-  'rawMeta',
-];
-
-const TOKEN_HEADERS = [
-  'provider',
-  'accessToken',
-  'refreshToken',
-  'expiresAt',
-  'scope',
-  'updatedAt',
-];
 
 let writeQueue = Promise.resolve();
 function withLock(fn) {
@@ -38,180 +12,91 @@ function withLock(fn) {
   return next;
 }
 
+function hasAppsScriptConfig() {
+  return Boolean(config.sheets.scriptUrl);
+}
+
 // ============================================================================
-// Google Sheets Client
+// Google Apps Script Web App Client
 // ============================================================================
 
-let googleAuthClient = null;
-let sheetsInitialized = false;
-
-function hasSheetsConfig() {
-  return Boolean(config.sheets.sheetId && config.sheets.serviceAccountJson);
-}
-
-function parseServiceAccountCredentials(raw) {
-  let jsonText = raw.trim();
-  if (!jsonText.startsWith('{')) {
-    // Support base64-encoded service account JSON if provided on Render
-    jsonText = Buffer.from(jsonText, 'base64').toString('utf8').trim();
+async function callAppsScript(action, payload = {}) {
+  if (!hasAppsScriptConfig()) {
+    throw new Error('GOOGLE_SHEET_SCRIPT_URL is not configured.');
   }
-  const parsed = JSON.parse(jsonText);
-  if (typeof parsed.private_key === 'string') {
-    parsed.private_key = parsed.private_key.replace(/\\n/g, '\n');
-  }
-  return parsed;
-}
 
-async function getSheetsAccessToken() {
-  if (!googleAuthClient) {
-    const credentials = parseServiceAccountCredentials(config.sheets.serviceAccountJson);
-    const auth = new GoogleAuth({
-      credentials,
-      scopes: ['https://www.googleapis.com/auth/spreadsheets'],
-    });
-    googleAuthClient = await auth.getClient();
-  }
-  const tokenRes = await googleAuthClient.getAccessToken();
-  const token = typeof tokenRes === 'string' ? tokenRes : tokenRes?.token;
-  if (!token) {
-    throw new Error('Google Sheets Access-Token konnte nicht abgerufen werden.');
-  }
-  return token;
-}
-
-async function sheetsRequest(urlPath, { method = 'GET', body } = {}) {
-  const token = await getSheetsAccessToken();
-  const url = `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(config.sheets.sheetId)}${urlPath}`;
-  const res = await fetch(url, {
-    method,
+  const res = await fetch(config.sheets.scriptUrl, {
+    method: 'POST',
+    redirect: 'follow',
     headers: {
-      Authorization: `Bearer ${token}`,
-      ...(body ? { 'Content-Type': 'application/json' } : {}),
+      'Content-Type': 'application/json',
     },
-    body: body ? JSON.stringify(body) : undefined,
-    signal: AbortSignal.timeout(15000),
+    body: JSON.stringify({
+      secret: config.sheets.secret || '',
+      action,
+      payload,
+    }),
+    signal: AbortSignal.timeout(20000),
   });
 
-  if (!res.ok) {
-    const text = await res.text();
-    throw new Error(`Google Sheets Fehler (${res.status}): ${text.slice(0, 250)}`);
+  const text = await res.text();
+  let data = null;
+  try {
+    data = text ? JSON.parse(text) : {};
+  } catch {
+    throw new Error(
+      `Google Apps Script returned invalid JSON (HTTP ${res.status}): ${text.slice(0, 180)}`
+    );
   }
-  return res.json();
+
+  if (!res.ok || !data || data.ok === false) {
+    throw new Error(
+      data?.error || `Google Apps Script request failed (HTTP ${res.status}).`
+    );
+  }
+
+  return data;
 }
 
-async function ensureSheetStructure() {
-  if (sheetsInitialized) return;
+function normalizePost(raw) {
+  if (!raw || !raw.id) return null;
 
-  const meta = await sheetsRequest('?fields=sheets.properties(sheetId,title)');
-  const existingTitles = new Set((meta.sheets || []).map((s) => s.properties?.title));
-
-  const addRequests = [];
-  if (!existingTitles.has('Posts')) {
-    addRequests.push({ addSheet: { properties: { title: 'Posts' } } });
-  }
-  if (!existingTitles.has('Tokens')) {
-    addRequests.push({ addSheet: { properties: { title: 'Tokens' } } });
-  }
-  if (addRequests.length > 0) {
-    await sheetsRequest(':batchUpdate', { body: { requests: addRequests } });
-  }
-
-  // Ensure header rows exist
-  const [postsHeaderRes, tokensHeaderRes] = await Promise.all([
-    sheetsRequest(`/values/${encodeURIComponent('Posts!A1:M1')}`),
-    sheetsRequest(`/values/${encodeURIComponent('Tokens!A1:F1')}`),
-  ]);
-
-  if (!postsHeaderRes.values || postsHeaderRes.values.length === 0) {
-    await sheetsRequest(`/values/${encodeURIComponent('Posts!A1:M1')}?valueInputOption=RAW`, {
-      method: 'PUT',
-      body: { values: [POST_HEADERS] },
-    });
-  }
-  if (!tokensHeaderRes.values || tokensHeaderRes.values.length === 0) {
-    await sheetsRequest(`/values/${encodeURIComponent('Tokens!A1:F1')}?valueInputOption=RAW`, {
-      method: 'PUT',
-      body: { values: [TOKEN_HEADERS] },
-    });
-  }
-
-  sheetsInitialized = true;
-}
-
-function rowToPost(row) {
-  const get = (i) => (row[i] !== undefined ? row[i] : '');
   let platforms = [];
-  try {
-    platforms = get(6) ? JSON.parse(get(6)) : [];
-  } catch {
-    platforms = get(6) ? String(get(6)).split(',').map((s) => s.trim()).filter(Boolean) : [];
+  if (Array.isArray(raw.platforms)) {
+    platforms = raw.platforms;
+  } else if (typeof raw.platforms === 'string' && raw.platforms.trim()) {
+    try {
+      const parsed = JSON.parse(raw.platforms);
+      platforms = Array.isArray(parsed) ? parsed : [];
+    } catch {
+      platforms = raw.platforms
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean);
+    }
   }
-  let rawMeta = {};
-  try {
-    rawMeta = get(12) ? JSON.parse(get(12)) : {};
-  } catch {
-    rawMeta = {};
-  }
+
+  const errorText = raw.errorMessage || raw.error || '';
   return {
-    id: get(0),
-    zernioPostId: get(1),
-    status: get(2) || 'scheduled',
-    caption: get(3),
-    mediaUrl: get(4),
-    mediaType: get(5) || 'image',
+    id: String(raw.id),
+    zernioPostId: String(raw.zernioPostId || ''),
+    status: String(raw.status || 'scheduled'),
+    caption: String(raw.caption || ''),
+    mediaUrl: String(raw.mediaUrl || ''),
+    mediaType: String(raw.mediaType || 'image'),
     platforms,
-    scheduledFor: get(7) || '',
-    createdAt: get(8) || '',
-    updatedAt: get(9) || '',
-    errorMessage: get(10) || '',
-    canvaDesignId: get(11) || '',
-    rawMeta,
+    scheduledFor: String(raw.scheduledFor || ''),
+    publishedAt: String(raw.publishedAt || ''),
+    createdAt: String(raw.createdAt || ''),
+    updatedAt: String(raw.updatedAt || ''),
+    errorMessage: String(errorText),
+    error: String(errorText),
+    canvaDesignId: String(raw.canvaDesignId || ''),
   };
-}
-
-function postToRow(post) {
-  return [
-    post.id || '',
-    post.zernioPostId || '',
-    post.status || 'scheduled',
-    post.caption || '',
-    post.mediaUrl || '',
-    post.mediaType || 'image',
-    JSON.stringify(post.platforms || []),
-    post.scheduledFor || '',
-    post.createdAt || '',
-    post.updatedAt || '',
-    post.errorMessage || '',
-    post.canvaDesignId || '',
-    JSON.stringify(post.rawMeta || {}),
-  ];
-}
-
-function rowToToken(row) {
-  const get = (i) => (row[i] !== undefined ? row[i] : '');
-  return {
-    provider: get(0),
-    accessToken: get(1),
-    refreshToken: get(2),
-    expiresAt: get(3) ? Number(get(3)) : 0,
-    scope: get(4),
-    updatedAt: get(5),
-  };
-}
-
-function tokenToRow(token) {
-  return [
-    token.provider || '',
-    token.accessToken || '',
-    token.refreshToken || '',
-    token.expiresAt ? String(token.expiresAt) : '0',
-    token.scope || '',
-    token.updatedAt || '',
-  ];
 }
 
 // ============================================================================
-// Local JSON Fallback (only when Google Sheets env vars are absent)
+// Local JSON Fallback (only when GOOGLE_SHEET_SCRIPT_URL is unset)
 // ============================================================================
 
 async function readLocalStore() {
@@ -221,10 +106,11 @@ async function readLocalStore() {
     return {
       posts: Array.isArray(parsed.posts) ? parsed.posts : [],
       tokens: parsed.tokens && typeof parsed.tokens === 'object' ? parsed.tokens : {},
+      webhookEvents: Array.isArray(parsed.webhookEvents) ? parsed.webhookEvents : [],
     };
   } catch (err) {
     if (err.code === 'ENOENT') {
-      return { posts: [], tokens: {} };
+      return { posts: [], tokens: {}, webhookEvents: [] };
     }
     throw err;
   }
@@ -240,44 +126,46 @@ async function writeLocalStore(data) {
 // ============================================================================
 
 export async function getStorageStatus() {
-  if (!hasSheetsConfig()) {
+  if (!hasAppsScriptConfig()) {
     return {
       mode: 'local',
       connected: true,
-      label: 'Lokaler Speicher (Entwicklung)',
-      detail: 'Google Sheets nicht konfiguriert – Daten werden lokal in data/store.json gespeichert.',
+      label: 'Local (Dev Mode)',
+      detail: 'Google Sheets Web App URL not set – storing locally in data/store.json.',
     };
   }
+
   try {
-    await ensureSheetStructure();
+    await callAppsScript('ping');
     return {
       mode: 'sheets',
       connected: true,
-      label: 'Google Sheets verbunden',
-      detail: 'Beiträge & Canva-Zugang werden dauerhaft in Google Sheets gespeichert.',
+      label: 'Connected (Google Sheets)',
+      detail: 'Posts, Canva tokens, and webhook events are persisted in Google Sheets.',
     };
   } catch (err) {
     return {
       mode: 'sheets',
       connected: false,
-      label: 'Google Sheets Fehler',
+      label: 'Google Sheets Error',
       detail: err.message,
     };
   }
 }
 
 export async function listPosts() {
-  if (!hasSheetsConfig()) {
+  if (!hasAppsScriptConfig()) {
     const store = await readLocalStore();
-    return [...store.posts].sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
+    return [...store.posts]
+      .map(normalizePost)
+      .filter(Boolean)
+      .sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
   }
 
-  await ensureSheetStructure();
-  const res = await sheetsRequest(`/values/${encodeURIComponent('Posts!A2:M')}`);
-  const rows = res.values || [];
-  return rows
-    .filter((row) => row && row[0])
-    .map(rowToPost)
+  const res = await callAppsScript('listPosts');
+  return (res.posts || [])
+    .map(normalizePost)
+    .filter(Boolean)
     .sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
 }
 
@@ -295,85 +183,87 @@ export async function findPostByZernioId(zernioPostId) {
 export async function createPost(postInput) {
   return withLock(async () => {
     const now = new Date().toISOString();
+    const status = postInput.status || 'scheduled';
     const post = {
       id: postInput.id || crypto.randomUUID(),
       zernioPostId: postInput.zernioPostId || '',
-      status: postInput.status || 'scheduled',
+      status,
       caption: postInput.caption || '',
       mediaUrl: postInput.mediaUrl || '',
       mediaType: postInput.mediaType || 'image',
       platforms: postInput.platforms || [],
       scheduledFor: postInput.scheduledFor || '',
+      publishedAt:
+        postInput.publishedAt || (status === 'published' ? now : ''),
       createdAt: postInput.createdAt || now,
       updatedAt: now,
-      errorMessage: postInput.errorMessage || '',
+      errorMessage: postInput.errorMessage || postInput.error || '',
+      error: postInput.errorMessage || postInput.error || '',
       canvaDesignId: postInput.canvaDesignId || '',
-      rawMeta: postInput.rawMeta || {},
     };
 
-    if (!hasSheetsConfig()) {
+    if (!hasAppsScriptConfig()) {
       const store = await readLocalStore();
       store.posts.push(post);
       await writeLocalStore(store);
-      return post;
+      return normalizePost(post);
     }
 
-    await ensureSheetStructure();
-    await sheetsRequest(
-      `/values/${encodeURIComponent('Posts!A:M')}:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS`,
-      {
-        method: 'POST',
-        body: { values: [postToRow(post)] },
-      }
-    );
-    return post;
+    const res = await callAppsScript('savePost', {
+      ...post,
+      platforms: JSON.stringify(post.platforms || []),
+    });
+    return normalizePost(res.post || post);
   });
 }
 
 export async function updatePost(id, updates) {
   return withLock(async () => {
     const now = new Date().toISOString();
+    const errorVal =
+      updates.errorMessage !== undefined ? updates.errorMessage : updates.error;
 
-    if (!hasSheetsConfig()) {
+    if (!hasAppsScriptConfig()) {
       const store = await readLocalStore();
       const idx = store.posts.findIndex((p) => p.id === id);
       if (idx === -1) return null;
+      const existing = store.posts[idx];
+      const nextStatus = updates.status !== undefined ? updates.status : existing.status;
       store.posts[idx] = {
-        ...store.posts[idx],
+        ...existing,
         ...updates,
+        ...(errorVal !== undefined ? { errorMessage: errorVal, error: errorVal } : {}),
+        publishedAt:
+          updates.publishedAt !== undefined
+            ? updates.publishedAt
+            : nextStatus === 'published' && !existing.publishedAt
+              ? now
+              : existing.publishedAt || '',
         updatedAt: now,
       };
       await writeLocalStore(store);
-      return store.posts[idx];
+      return normalizePost(store.posts[idx]);
     }
 
-    await ensureSheetStructure();
-    const res = await sheetsRequest(`/values/${encodeURIComponent('Posts!A2:M')}`);
-    const rows = res.values || [];
-    const rowOffset = rows.findIndex((r) => r && r[0] === id);
-    if (rowOffset === -1) return null;
+    const payload = { id, ...updates };
+    if (Array.isArray(payload.platforms)) {
+      payload.platforms = JSON.stringify(payload.platforms);
+    }
+    if (errorVal !== undefined) {
+      payload.error = errorVal;
+    }
+    if (updates.status === 'published' && updates.publishedAt === undefined) {
+      payload.publishedAt = now;
+    }
 
-    const existing = rowToPost(rows[rowOffset]);
-    const updated = {
-      ...existing,
-      ...updates,
-      updatedAt: now,
-    };
-    const sheetRowNumber = rowOffset + 2;
-    await sheetsRequest(
-      `/values/${encodeURIComponent(`Posts!A${sheetRowNumber}:M${sheetRowNumber}`)}?valueInputOption=RAW`,
-      {
-        method: 'PUT',
-        body: { values: [postToRow(updated)] },
-      }
-    );
-    return updated;
+    const res = await callAppsScript('updatePost', payload);
+    return normalizePost(res.post);
   });
 }
 
 export async function deletePost(id) {
   return withLock(async () => {
-    if (!hasSheetsConfig()) {
+    if (!hasAppsScriptConfig()) {
       const store = await readLocalStore();
       const before = store.posts.length;
       store.posts = store.posts.filter((p) => p.id !== id);
@@ -382,50 +272,33 @@ export async function deletePost(id) {
       return true;
     }
 
-    await ensureSheetStructure();
-    const [meta, valuesRes] = await Promise.all([
-      sheetsRequest('?fields=sheets.properties(sheetId,title)'),
-      sheetsRequest(`/values/${encodeURIComponent('Posts!A2:A')}`),
-    ]);
-    const postsSheet = (meta.sheets || []).find((s) => s.properties?.title === 'Posts');
-    if (!postsSheet) return false;
-
-    const rows = valuesRes.values || [];
-    const rowOffset = rows.findIndex((r) => r && r[0] === id);
-    if (rowOffset === -1) return false;
-
-    const startIndex = rowOffset + 1; // 0-based row index (header is 0)
-    await sheetsRequest(':batchUpdate', {
-      body: {
-        requests: [
-          {
-            deleteDimension: {
-              range: {
-                sheetId: postsSheet.properties.sheetId,
-                dimension: 'ROWS',
-                startIndex,
-                endIndex: startIndex + 1,
-              },
-            },
-          },
-        ],
-      },
-    });
-    return true;
+    const res = await callAppsScript('deletePost', { id });
+    return Boolean(res.deleted);
   });
 }
 
 export async function getToken(provider) {
-  if (!hasSheetsConfig()) {
+  if (!hasAppsScriptConfig()) {
     const store = await readLocalStore();
     return store.tokens[provider] || null;
   }
 
-  await ensureSheetStructure();
-  const res = await sheetsRequest(`/values/${encodeURIComponent('Tokens!A2:F')}`);
-  const rows = res.values || [];
-  const row = rows.find((r) => r && r[0] === provider);
-  return row ? rowToToken(row) : null;
+  const res = await callAppsScript('getToken', { key: provider });
+  if (!res.token || !res.token.value) return null;
+
+  try {
+    const parsed = JSON.parse(res.token.value);
+    return {
+      provider,
+      accessToken: parsed.accessToken || parsed.access_token || '',
+      refreshToken: parsed.refreshToken || parsed.refresh_token || '',
+      expiresAt: Number(parsed.expiresAt || parsed.expires_at || 0),
+      scope: parsed.scope || '',
+      updatedAt: res.token.updatedAt || '',
+    };
+  } catch {
+    return null;
+  }
 }
 
 export async function saveToken(provider, tokenData) {
@@ -439,78 +312,69 @@ export async function saveToken(provider, tokenData) {
       updatedAt: new Date().toISOString(),
     };
 
-    if (!hasSheetsConfig()) {
+    if (!hasAppsScriptConfig()) {
       const store = await readLocalStore();
       store.tokens[provider] = record;
       await writeLocalStore(store);
       return record;
     }
 
-    await ensureSheetStructure();
-    const res = await sheetsRequest(`/values/${encodeURIComponent('Tokens!A2:F')}`);
-    const rows = res.values || [];
-    const rowOffset = rows.findIndex((r) => r && r[0] === provider);
-
-    if (rowOffset === -1) {
-      await sheetsRequest(
-        `/values/${encodeURIComponent('Tokens!A:F')}:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS`,
-        {
-          method: 'POST',
-          body: { values: [tokenToRow(record)] },
-        }
-      );
-    } else {
-      const sheetRowNumber = rowOffset + 2;
-      await sheetsRequest(
-        `/values/${encodeURIComponent(`Tokens!A${sheetRowNumber}:F${sheetRowNumber}`)}?valueInputOption=RAW`,
-        {
-          method: 'PUT',
-          body: { values: [tokenToRow(record)] },
-        }
-      );
-    }
+    await callAppsScript('saveToken', {
+      key: provider,
+      value: JSON.stringify({
+        accessToken: record.accessToken,
+        refreshToken: record.refreshToken,
+        expiresAt: record.expiresAt,
+        scope: record.scope,
+      }),
+    });
     return record;
   });
 }
 
 export async function deleteToken(provider) {
   return withLock(async () => {
-    if (!hasSheetsConfig()) {
+    if (!hasAppsScriptConfig()) {
       const store = await readLocalStore();
       delete store.tokens[provider];
       await writeLocalStore(store);
       return true;
     }
 
-    await ensureSheetStructure();
-    const [meta, valuesRes] = await Promise.all([
-      sheetsRequest('?fields=sheets.properties(sheetId,title)'),
-      sheetsRequest(`/values/${encodeURIComponent('Tokens!A2:A')}`),
-    ]);
-    const tokensSheet = (meta.sheets || []).find((s) => s.properties?.title === 'Tokens');
-    if (!tokensSheet) return false;
-
-    const rows = valuesRes.values || [];
-    const rowOffset = rows.findIndex((r) => r && r[0] === provider);
-    if (rowOffset === -1) return false;
-
-    const startIndex = rowOffset + 1;
-    await sheetsRequest(':batchUpdate', {
-      body: {
-        requests: [
-          {
-            deleteDimension: {
-              range: {
-                sheetId: tokensSheet.properties.sheetId,
-                dimension: 'ROWS',
-                startIndex,
-                endIndex: startIndex + 1,
-              },
-            },
-          },
-        ],
-      },
-    });
+    await callAppsScript('deleteToken', { key: provider });
     return true;
+  });
+}
+
+export async function hasPersistedWebhookEvent(eventId) {
+  if (!eventId) return false;
+  if (!hasAppsScriptConfig()) {
+    const store = await readLocalStore();
+    return store.webhookEvents.some((e) => e.eventId === eventId);
+  }
+  const res = await callAppsScript('hasWebhookEvent', { eventId });
+  return Boolean(res.exists);
+}
+
+export async function recordPersistedWebhookEvent(eventId, eventType = '') {
+  if (!eventId) return;
+  return withLock(async () => {
+    if (!hasAppsScriptConfig()) {
+      const store = await readLocalStore();
+      if (!store.webhookEvents.some((e) => e.eventId === eventId)) {
+        store.webhookEvents.push({
+          eventId,
+          eventType,
+          receivedAt: new Date().toISOString(),
+        });
+        if (store.webhookEvents.length > 1000) {
+          store.webhookEvents = store.webhookEvents.slice(-1000);
+        }
+        await writeLocalStore(store);
+      }
+      return;
+    }
+
+    await callAppsScript('recordWebhookEvent', { eventId, eventType });
   });
 }

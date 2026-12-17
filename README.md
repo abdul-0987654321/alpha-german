@@ -11,24 +11,27 @@ Ein schlankes, deutschsprachiges Social-Media-Dashboard für **Alpha Kosmetik** 
   - **Schritt 2 (Text & Hashtags)**: Schnellwahl-Buttons für alle Signature-Behandlungen (`PowerShape 3MAX+`, `Cryolipolyse`, `Abnehmen im Liegen`, `Waxing Bikini`, `Hydro-Sauerstoff`, `Fett & Cellulite`, `Brazilianische Pediküre`) mit formeller «Sie»-Anrede und CTA auf `alpha-kosmetik.ch`.
   - **Schritt 3 (Veröffentlichen)**: Instagram & Facebook auswählen, sofort posten oder für Datum & Uhrzeit (`Europe/Zurich`) planen.
 - **Geplant & Verlauf**: Übersicht aller geplanten, veröffentlichten, teilweisen und fehlgeschlagenen Beiträge inkl. Lösch- und Wiederholungsfunktion.
-- **Einstellungen**: Status für Instagram/Facebook (Zernio), Canva Pro OAuth-Verbindung, OpenAI und Google Sheets Speicher.
+- **Einstellungen**: Status für Instagram/Facebook (Zernio), Canva Pro OAuth-Verbindung, OpenAI und Google Sheets Speicher (via Apps Script Web App).
 
 ## Projektstruktur
 
 ```text
-├── server.js               # Express-App, Auth, API-Routen & Zernio-Webhook
+├── server.js                      # Express-App, Auth, API-Routen & Zernio-Webhook
+├── google-apps-script/
+│   └── Code.gs                    # Google Apps Script Web App (Posts, Tokens, WebhookEvents)
 ├── src/
-│   ├── config.js           # Umgebungsvariablen & Start-Diagnose
-│   ├── auth.js             # Passwort-Login & signiertes HttpOnly-Session-Cookie
-│   ├── store.js            # Google Sheets Persistenz (Posts & Tokens) + lokaler Dev-Fallback
-│   ├── openai.js           # OpenAI Texterstellung im Alpha-Kosmetik-Stil
-│   ├── zernio.js           # Zernio REST API v1 Client & HMAC-Webhook-Prüfung
-│   └── canva.js            # Canva Connect OAuth 2.0 + PKCE, Asset-Upload, Autofill & Export
+│   ├── config.js                  # Umgebungsvariablen & Start-Diagnose
+│   ├── auth.js                    # Passwort-Login & signiertes HttpOnly-Session-Cookie
+│   ├── store.js                   # Google Sheets Apps Script Client + lokaler Dev-Fallback
+│   ├── openai.js                  # OpenAI Texterstellung im Alpha-Kosmetik-Stil
+│   ├── zernio.js                  # Zernio REST API v1 Client & HMAC-Webhook-Prüfung
+│   ├── canva.js                   # Canva Connect OAuth 2.0 + PKCE, Asset-Upload, Autofill & Export
+│   └── keepalive.js               # 4-Minuten-Self-Ping auf /health
 ├── public/
-│   ├── index.html          # Haupt-Dashboard (3 Reiter)
-│   ├── login.html          # Anmeldeseite
-│   ├── styles.css          # Marken-Design (#FBF8F1 / #8B1A1A / Cormorant Garamond & Inter)
-│   └── app.js              # Frontend-Logik & Live-Vorschau
+│   ├── index.html                 # Haupt-Dashboard (3 Reiter, DE/EN)
+│   ├── login.html                 # Anmeldeseite (DE/EN)
+│   ├── styles.css                 # Marken-Design (#FBF8F1 / #8B1A1A / Cormorant Garamond & Inter)
+│   └── app.js                     # Frontend-Logik & Live-Vorschau
 ├── .env.example
 └── .gitignore
 ```
@@ -48,7 +51,17 @@ Ein schlankes, deutschsprachiges Social-Media-Dashboard für **Alpha Kosmetik** 
    npm start
    ```
 4. Im Browser `http://127.0.0.1:3000` öffnen.  
-   *(Wenn `GOOGLE_SHEET_ID` und `GOOGLE_SERVICE_ACCOUNT_JSON` lokal nicht gesetzt sind, speichert das Dashboard automatisch in `data/store.json`.)*
+   *(Wenn `GOOGLE_SHEET_SCRIPT_URL` lokal nicht gesetzt ist, speichert das Dashboard automatisch in `data/store.json`.)*
+
+## Google Sheets Einrichtung (4 Schritte, ohne Google Cloud)
+
+1. Erstellen Sie ein neues **Google Sheet** (z. B. *Alpha Kosmetik Dashboard*) und öffnen Sie **Erweiterungen → Apps Script**.
+2. Fügen Sie den kompletten Inhalt von `google-apps-script/Code.gs` ein und speichern Sie das Projekt.
+3. Öffnen Sie **Projekteinstellungen → Skripteigenschaften** und legen Sie die Eigenschaft **`API_SECRET`** mit einem geheimen Passwort fest.
+4. Klicken Sie auf **Bereitstellen → Neue Bereitstellung → Web-App**:
+   - **Ausführen als**: *Ich*
+   - **Zugriff**: *Jeder*
+   - Kopieren Sie die Web-App-URL nach Render als **`GOOGLE_SHEET_SCRIPT_URL`** und Ihr Secret als **`GOOGLE_SHEET_SECRET`**. Die Tabs `Posts`, `Tokens` und `WebhookEvents` werden beim ersten Aufruf automatisch erstellt.
 
 ## Deployment auf Render
 
@@ -58,13 +71,13 @@ Ein schlankes, deutschsprachiges Social-Media-Dashboard für **Alpha Kosmetik** 
    - **Build Command**: `npm install`
    - **Start Command**: `npm start`
    - **Health Check Path**: `/health`
-3. Alle Umgebungsvariablen unter **Environment** setzen:
+3. Umgebungsvariablen unter **Environment** setzen:
 
 | Variable | Beschreibung |
 | --- | --- |
 | `PORT` | Wird von Render automatisch gesetzt (Standard `3000`) |
 | `NODE_ENV` | `production` |
-| `APP_BASE_URL` | Öffentliche Render-URL, z. B. `https://alpha-kosmetik-dashboard.onrender.com` |
+| `APP_BASE_URL` | Öffentliche Render-URL, z. B. `https://alpha-german.onrender.com` |
 | `ENABLE_SELF_PING` | Optional: `true` (Standard) für automatischen `/health`-Ping alle 4 Minuten |
 | `DASHBOARD_PASSWORD` | Login-Passwort für das Dashboard |
 | `SESSION_SECRET` | Langer, zufälliger String für Cookie-Signatur |
@@ -72,25 +85,21 @@ Ein schlankes, deutschsprachiges Social-Media-Dashboard für **Alpha Kosmetik** 
 | `OPENAI_MODEL` | Standard: `gpt-4o-mini` |
 | `ZERNIO_API_KEY` | Zernio API-Schlüssel |
 | `ZERNIO_WEBHOOK_SECRET` | Zernio Webhook Signing Secret |
-| `CANVA_CLIENT_ID` | `OC-AaKEL4TvHVgd` |
+| `CANVA_CLIENT_ID` | Canva App Client ID |
 | `CANVA_CLIENT_SECRET` | Canva Connect Client Secret |
 | `CANVA_REDIRECT_URI` | `<APP_BASE_URL>/api/canva/callback` |
 | `CANVA_BRAND_TEMPLATE_ID` | `EAHd_QML3bk` |
-| `GOOGLE_SHEET_ID` | ID des Google Sheets (aus der URL) |
-| `GOOGLE_SERVICE_ACCOUNT_JSON` | Vollständiger JSON-Inhalt des Service Accounts (oder Base64) |
+| `GOOGLE_SHEET_SCRIPT_URL` | URL der bereitgestellten Google Apps Script Web App |
+| `GOOGLE_SHEET_SECRET` | Wert der Script-Eigenschaft `API_SECRET` |
 | `RESEND_API_KEY` | Optional: Resend API-Key für Fehler-Benachrichtigungen |
 | `ALERT_EMAIL_TO` | Optional: Empfänger-E-Mail bei fehlgeschlagenen Beiträgen |
 
 ## Wichtige URLs nach dem Render-Deployment registrieren
-
-Sobald Render die öffentliche URL (`<APP_BASE_URL>`) bereitgestellt hat:
 
 1. **Canva Developer Portal** (Redirect URI hinzufügen):
    - `<APP_BASE_URL>/api/canva/callback`
 2. **Zernio Dashboard** (Webhook-Endpunkt registrieren):
    - `<APP_BASE_URL>/webhooks/zernio`
    - Events: `post.published`, `post.partial`, `post.failed`
-3. **Google Sheet**:
-   - Das Google Sheet mit der `client_email` aus dem Service Account (als **Bearbeiter**) teilen. Die Tabs `Posts` und `Tokens` werden beim ersten Zugriff automatisch angelegt.
-4. **Canva verbinden**:
+3. **Canva verbinden**:
    - Im Dashboard einloggen, zu **Einstellungen** wechseln und einmalig auf **«Mit Canva verbinden»** klicken.

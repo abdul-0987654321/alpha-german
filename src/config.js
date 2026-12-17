@@ -83,8 +83,8 @@ export const config = {
       'asset:read asset:write brandtemplate:content:read brandtemplate:meta:read design:content:read design:content:write design:meta:read profile:read',
   },
   sheets: {
-    sheetId: process.env.GOOGLE_SHEET_ID || '',
-    serviceAccountJson: process.env.GOOGLE_SERVICE_ACCOUNT_JSON || '',
+    scriptUrl: cleanEnvUrl(process.env.GOOGLE_SHEET_SCRIPT_URL),
+    secret: cleanEnvValue(process.env.GOOGLE_SHEET_SECRET),
   },
   alerts: {
     resendApiKey: process.env.RESEND_API_KEY || '',
@@ -188,10 +188,10 @@ export function logStartupDiagnostics() {
   );
   console.log(
     status(
-      Boolean(config.sheets.sheetId && config.sheets.serviceAccountJson),
+      Boolean(config.sheets.scriptUrl),
       'Speicher',
-      config.sheets.sheetId && config.sheets.serviceAccountJson
-        ? 'Google Sheets aktiv (Tabs: Posts, Tokens)'
+      config.sheets.scriptUrl
+        ? 'Google Sheets (Apps Script Web App) aktiv'
         : 'Lokaler JSON-Fallback (nur Entwicklung)'
     )
   );
