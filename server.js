@@ -3,7 +3,12 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import multer from 'multer';
 
-import { config, logStartupDiagnostics, resolveCanvaRedirectUri } from './src/config.js';
+import {
+  config,
+  logStartupDiagnostics,
+  resolveCanvaRedirectUri,
+  resolvePostCallbackRedirectUrl,
+} from './src/config.js';
 import { startSelfPing } from './src/keepalive.js';
 import {
   requireAuth,
@@ -411,7 +416,11 @@ app.get('/api/canva/auth', (req, res) => {
     const msg = encodeURIComponent(
       'Canva Client-Secret fehlt auf dem Server (CANVA_CLIENT_SECRET).'
     );
-    return res.redirect(`/?tab=einstellungen&canva_error=${msg}`);
+    const errRedirect = resolvePostCallbackRedirectUrl(
+      req,
+      `/?tab=einstellungen&canva_error=${msg}`
+    );
+    return res.redirect(errRedirect);
   }
 
   const redirectUri = resolveCanvaRedirectUri(req);
@@ -432,7 +441,7 @@ app.get('/api/canva/auth', (req, res) => {
   );
 
   const authUrl = buildAuthorizeUrl({ codeChallenge, state, redirectUri });
-  console.log(`[Canva OAuth] Start -> redirect_uri=${redirectUri}`);
+  console.log(`[Canva OAuth] Authorize URL: ${authUrl}`);
   return res.redirect(authUrl);
 });
 
@@ -441,6 +450,9 @@ app.get('/api/canva/callback', async (req, res) => {
   res.setHeader('Set-Cookie', clearCookie);
 
   const { code, state, error, error_description: errorDesc } = req.query;
+  console.log(
+    `[Canva Callback] code_present=${Boolean(code)} state_present=${Boolean(state)} error=${error || 'none'}`
+  );
 
   if (error) {
     const msg = encodeURIComponent(
@@ -448,7 +460,12 @@ app.get('/api/canva/callback', async (req, res) => {
         ? 'Canva-Verbindung wurde abgebrochen.'
         : `Canva-Fehler: ${errorDesc || error}`
     );
-    return res.redirect(`/?tab=einstellungen&canva_error=${msg}`);
+    const errRedirect = resolvePostCallbackRedirectUrl(
+      req,
+      `/?tab=einstellungen&canva_error=${msg}`
+    );
+    console.log(`[Canva Callback] Post-callback redirect -> ${errRedirect}`);
+    return res.redirect(errRedirect);
   }
 
   const cookies = parseCookies(req);
@@ -458,10 +475,16 @@ app.get('/api/canva/callback', async (req, res) => {
     const msg = encodeURIComponent(
       'Canva-Anmeldung abgelaufen oder ungültig. Bitte versuchen Sie es erneut.'
     );
-    return res.redirect(`/?tab=einstellungen&canva_error=${msg}`);
+    const invalidRedirect = resolvePostCallbackRedirectUrl(
+      req,
+      `/?tab=einstellungen&canva_error=${msg}`
+    );
+    console.log(`[Canva Callback] Post-callback redirect (invalid/expired state) -> ${invalidRedirect}`);
+    return res.redirect(invalidRedirect);
   }
 
   const redirectUri = stored.redirectUri || resolveCanvaRedirectUri(req);
+  console.log(`[Canva Callback] Token exchange redirect_uri=${redirectUri}`);
 
   try {
     await exchangeAuthorizationCode({
@@ -469,10 +492,20 @@ app.get('/api/canva/callback', async (req, res) => {
       codeVerifier: stored.codeVerifier,
       redirectUri,
     });
-    return res.redirect('/?tab=einstellungen&canva_connected=1');
+    const successRedirect = resolvePostCallbackRedirectUrl(
+      req,
+      '/?tab=einstellungen&canva_connected=1'
+    );
+    console.log(`[Canva Callback] Post-callback redirect -> ${successRedirect}`);
+    return res.redirect(successRedirect);
   } catch (err) {
     const msg = encodeURIComponent(err.message || 'Canva-Verbindung fehlgeschlagen.');
-    return res.redirect(`/?tab=einstellungen&canva_error=${msg}`);
+    const failRedirect = resolvePostCallbackRedirectUrl(
+      req,
+      `/?tab=einstellungen&canva_error=${msg}`
+    );
+    console.log(`[Canva Callback] Post-callback redirect (exchange error) -> ${failRedirect}`);
+    return res.redirect(failRedirect);
   }
 });
 

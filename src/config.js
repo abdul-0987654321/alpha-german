@@ -3,11 +3,18 @@ import crypto from 'crypto';
 
 const port = Number(process.env.PORT) || 3000;
 const nodeEnv = process.env.NODE_ENV || 'development';
-const isProd = nodeEnv.toLowerCase() === 'production';
+const isRender =
+  String(process.env.RENDER || '').toLowerCase() === 'true' ||
+  Boolean(process.env.RENDER_EXTERNAL_URL);
+const isProd = nodeEnv.toLowerCase() === 'production' || isRender;
+
+function cleanEnvValue(val) {
+  if (typeof val !== 'string') return '';
+  return val.trim().replace(/^['"]+|['"]+$/g, '');
+}
 
 function cleanEnvUrl(val) {
-  if (typeof val !== 'string') return '';
-  return val.trim().replace(/^['"]+|['"]+$/g, '').replace(/\/+$/, '');
+  return cleanEnvValue(val).replace(/\/+$/, '');
 }
 
 function isLocalhostUrl(urlStr) {
@@ -26,8 +33,7 @@ const envCanvaRedirectUri = cleanEnvUrl(process.env.CANVA_REDIRECT_URI);
 
 const rawBaseUrl =
   (envAppBaseUrl && !(isProd && isLocalhostUrl(envAppBaseUrl)) ? envAppBaseUrl : '') ||
-  envRenderUrl ||
-  envAppBaseUrl ||
+  (envRenderUrl && !(isProd && isLocalhostUrl(envRenderUrl)) ? envRenderUrl : '') ||
   (isProd ? '' : `http://127.0.0.1:${port}`);
 const appBaseUrl = rawBaseUrl.replace(/\/+$/, '');
 
@@ -67,10 +73,10 @@ export const config = {
     baseUrl: 'https://zernio.com/api/v1',
   },
   canva: {
-    clientId: (process.env.CANVA_CLIENT_ID || 'OC-AaKEL4TvHVgd').trim(),
-    clientSecret: (process.env.CANVA_CLIENT_SECRET || '').trim(),
+    clientId: cleanEnvValue(process.env.CANVA_CLIENT_ID) || 'OC-AaKEL4TvHVgd',
+    clientSecret: cleanEnvValue(process.env.CANVA_CLIENT_SECRET),
     redirectUri: resolvedCanvaRedirectUri,
-    brandTemplateId: (process.env.CANVA_BRAND_TEMPLATE_ID || 'EAHd_QML3bk').trim(),
+    brandTemplateId: cleanEnvValue(process.env.CANVA_BRAND_TEMPLATE_ID) || 'EAHd_QML3bk',
     baseUrl: 'https://api.canva.com/rest/v1',
     authorizeUrl: 'https://www.canva.com/api/oauth/authorize',
     scopes:
@@ -111,11 +117,29 @@ export function resolveCanvaRedirectUri(req) {
   }
 
   // Derive from incoming request host if env vars were missing or left pointing to localhost
-  if (reqOrigin) {
+  if (reqOrigin && !(isProd && isLocalhostUrl(reqOrigin))) {
     return `${reqOrigin}/api/canva/callback`;
   }
 
   return resolvedCanvaRedirectUri;
+}
+
+export function resolvePostCallbackRedirectUrl(req, pathWithQuery) {
+  const safePath = pathWithQuery.startsWith('/') ? pathWithQuery : `/${pathWithQuery}`;
+  if (appBaseUrl && !isLocalhostUrl(appBaseUrl)) {
+    return `${appBaseUrl}${safePath}`;
+  }
+  const host = req?.get?.('host') || req?.headers?.host || '';
+  const protoHeader = req?.headers?.['x-forwarded-proto'];
+  const proto =
+    (typeof protoHeader === 'string' && protoHeader.split(',')[0].trim()) ||
+    req?.protocol ||
+    'https';
+  const reqOrigin = host ? `${proto}://${host}` : '';
+  if (reqOrigin && !isLocalhostUrl(reqOrigin)) {
+    return `${reqOrigin}${safePath}`;
+  }
+  return safePath;
 }
 
 export function logStartupDiagnostics() {

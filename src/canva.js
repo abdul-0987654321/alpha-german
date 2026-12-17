@@ -52,17 +52,19 @@ export function buildAuthorizeUrl({ codeChallenge, state, redirectUri }) {
     throw new Error('Canva Redirect-URI ist nicht konfiguriert (CANVA_REDIRECT_URI / APP_BASE_URL).');
   }
 
-  const params = new URLSearchParams({
-    code_challenge_method: 'S256',
-    response_type: 'code',
-    client_id: config.canva.clientId,
-    redirect_uri: effectiveRedirectUri,
-    scope: config.canva.scopes,
-    state,
-    code_challenge: codeChallenge,
-  });
+  const queryPairs = [
+    ['code_challenge_method', 's256'],
+    ['response_type', 'code'],
+    ['client_id', config.canva.clientId],
+    ['redirect_uri', effectiveRedirectUri],
+    ['scope', config.canva.scopes],
+    ['state', state],
+    ['code_challenge', codeChallenge],
+  ]
+    .map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(v)}`)
+    .join('&');
 
-  return `${config.canva.authorizeUrl}?${params.toString()}`;
+  return `${config.canva.authorizeUrl}?${queryPairs}`;
 }
 
 function getBasicAuthHeader() {
