@@ -3,7 +3,7 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import multer from 'multer';
 
-import { config, logStartupDiagnostics } from './src/config.js';
+import { config, logStartupDiagnostics, resolveCanvaRedirectUri } from './src/config.js';
 import { startSelfPing } from './src/keepalive.js';
 import {
   requireAuth,
@@ -414,10 +414,12 @@ app.get('/api/canva/auth', (req, res) => {
     return res.redirect(`/?tab=einstellungen&canva_error=${msg}`);
   }
 
+  const redirectUri = resolveCanvaRedirectUri(req);
   const { codeVerifier, codeChallenge, state } = createPkcePair();
   const signed = signData({
     state,
     codeVerifier,
+    redirectUri,
     exp: Date.now() + 10 * 60 * 1000,
   });
 
@@ -429,7 +431,8 @@ app.get('/api/canva/auth', (req, res) => {
     })
   );
 
-  const authUrl = buildAuthorizeUrl({ codeChallenge, state });
+  const authUrl = buildAuthorizeUrl({ codeChallenge, state, redirectUri });
+  console.log(`[Canva OAuth] Start -> redirect_uri=${redirectUri}`);
   return res.redirect(authUrl);
 });
 
@@ -458,10 +461,13 @@ app.get('/api/canva/callback', async (req, res) => {
     return res.redirect(`/?tab=einstellungen&canva_error=${msg}`);
   }
 
+  const redirectUri = stored.redirectUri || resolveCanvaRedirectUri(req);
+
   try {
     await exchangeAuthorizationCode({
       code: String(code),
       codeVerifier: stored.codeVerifier,
+      redirectUri,
     });
     return res.redirect('/?tab=einstellungen&canva_connected=1');
   } catch (err) {

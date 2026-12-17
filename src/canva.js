@@ -40,18 +40,23 @@ export function createPkcePair() {
   return { codeVerifier, codeChallenge, state };
 }
 
-export function buildAuthorizeUrl({ codeChallenge, state }) {
+export function buildAuthorizeUrl({ codeChallenge, state, redirectUri }) {
   if (!isCanvaConfigured()) {
     throw new Error(
       'Canva ist noch nicht vollständig eingerichtet (CANVA_CLIENT_ID oder CANVA_CLIENT_SECRET fehlt).'
     );
   }
 
+  const effectiveRedirectUri = redirectUri || config.canva.redirectUri;
+  if (!effectiveRedirectUri) {
+    throw new Error('Canva Redirect-URI ist nicht konfiguriert (CANVA_REDIRECT_URI / APP_BASE_URL).');
+  }
+
   const params = new URLSearchParams({
     code_challenge_method: 'S256',
     response_type: 'code',
     client_id: config.canva.clientId,
-    redirect_uri: config.canva.redirectUri,
+    redirect_uri: effectiveRedirectUri,
     scope: config.canva.scopes,
     state,
     code_challenge: codeChallenge,
@@ -103,12 +108,13 @@ async function exchangeToken(formParams) {
   });
 }
 
-export async function exchangeAuthorizationCode({ code, codeVerifier }) {
+export async function exchangeAuthorizationCode({ code, codeVerifier, redirectUri }) {
+  const effectiveRedirectUri = redirectUri || config.canva.redirectUri;
   return exchangeToken({
     grant_type: 'authorization_code',
     code,
     code_verifier: codeVerifier,
-    redirect_uri: config.canva.redirectUri,
+    redirect_uri: effectiveRedirectUri,
   });
 }
 

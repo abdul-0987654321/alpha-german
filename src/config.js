@@ -5,11 +5,37 @@ const port = Number(process.env.PORT) || 3000;
 const nodeEnv = process.env.NODE_ENV || 'development';
 const isProd = nodeEnv.toLowerCase() === 'production';
 
+function cleanEnvUrl(val) {
+  if (typeof val !== 'string') return '';
+  return val.trim().replace(/^['"]+|['"]+$/g, '').replace(/\/+$/, '');
+}
+
+function isLocalhostUrl(urlStr) {
+  if (!urlStr) return false;
+  try {
+    const { hostname } = new URL(urlStr);
+    return hostname === '127.0.0.1' || hostname === 'localhost' || hostname === '::1';
+  } catch {
+    return /127\.0\.0\.1|localhost/i.test(urlStr);
+  }
+}
+
+const envAppBaseUrl = cleanEnvUrl(process.env.APP_BASE_URL);
+const envRenderUrl = cleanEnvUrl(process.env.RENDER_EXTERNAL_URL);
+const envCanvaRedirectUri = cleanEnvUrl(process.env.CANVA_REDIRECT_URI);
+
 const rawBaseUrl =
-  process.env.APP_BASE_URL ||
-  process.env.RENDER_EXTERNAL_URL ||
-  `http://127.0.0.1:${port}`;
+  (envAppBaseUrl && !(isProd && isLocalhostUrl(envAppBaseUrl)) ? envAppBaseUrl : '') ||
+  envRenderUrl ||
+  envAppBaseUrl ||
+  (isProd ? '' : `http://127.0.0.1:${port}`);
 const appBaseUrl = rawBaseUrl.replace(/\/+$/, '');
+
+const resolvedCanvaRedirectUri =
+  (envCanvaRedirectUri && !(isProd && isLocalhostUrl(envCanvaRedirectUri))
+    ? envCanvaRedirectUri
+    : '') ||
+  (appBaseUrl ? `${appBaseUrl}/api/canva/callback` : '');
 
 // Ephemeral fallback only for local dev when SESSION_SECRET is unset
 const ephemeralSecret = crypto.randomBytes(32).toString('hex');
@@ -41,10 +67,10 @@ export const config = {
     baseUrl: 'https://zernio.com/api/v1',
   },
   canva: {
-    clientId: process.env.CANVA_CLIENT_ID || 'OC-AaKEL4TvHVgd',
-    clientSecret: process.env.CANVA_CLIENT_SECRET || '',
-    redirectUri: process.env.CANVA_REDIRECT_URI || `${appBaseUrl}/api/canva/callback`,
-    brandTemplateId: process.env.CANVA_BRAND_TEMPLATE_ID || 'EAHd_QML3bk',
+    clientId: (process.env.CANVA_CLIENT_ID || 'OC-AaKEL4TvHVgd').trim(),
+    clientSecret: (process.env.CANVA_CLIENT_SECRET || '').trim(),
+    redirectUri: resolvedCanvaRedirectUri,
+    brandTemplateId: (process.env.CANVA_BRAND_TEMPLATE_ID || 'EAHd_QML3bk').trim(),
     baseUrl: 'https://api.canva.com/rest/v1',
     authorizeUrl: 'https://www.canva.com/api/oauth/authorize',
     scopes:
@@ -59,6 +85,38 @@ export const config = {
     emailTo: process.env.ALERT_EMAIL_TO || '',
   },
 };
+
+export function resolveCanvaRedirectUri(req) {
+  const host = req?.get?.('host') || req?.headers?.host || '';
+  const protoHeader = req?.headers?.['x-forwarded-proto'];
+  const proto =
+    (typeof protoHeader === 'string' && protoHeader.split(',')[0].trim()) ||
+    req?.protocol ||
+    'https';
+  const reqOrigin = host ? `${proto}://${host}` : '';
+  const isNonLocalContext = isProd || Boolean(reqOrigin && !isLocalhostUrl(reqOrigin));
+
+  // Prefer explicit CANVA_REDIRECT_URI when valid (and not localhost in production/public host)
+  if (envCanvaRedirectUri && !(isNonLocalContext && isLocalhostUrl(envCanvaRedirectUri))) {
+    return envCanvaRedirectUri;
+  }
+
+  // Fallback to APP_BASE_URL + /api/canva/callback (or RENDER_EXTERNAL_URL)
+  const baseCandidate =
+    (envAppBaseUrl && !(isNonLocalContext && isLocalhostUrl(envAppBaseUrl))
+      ? envAppBaseUrl
+      : '') || envRenderUrl;
+  if (baseCandidate) {
+    return `${baseCandidate}/api/canva/callback`;
+  }
+
+  // Derive from incoming request host if env vars were missing or left pointing to localhost
+  if (reqOrigin) {
+    return `${reqOrigin}/api/canva/callback`;
+  }
+
+  return resolvedCanvaRedirectUri;
+}
 
 export function logStartupDiagnostics() {
   const status = (ok, label, detail = '') =>
@@ -100,7 +158,7 @@ export function logStartupDiagnostics() {
       Boolean(config.canva.clientId && config.canva.clientSecret),
       'Canva',
       config.canva.clientSecret
-        ? `Client ${config.canva.clientId} | Vorlage ${config.canva.brandTemplateId}`
+        ? `Client ${config.canva.clientId} | Vorlage ${config.canva.brandTemplateId} | Redirect ${config.canva.redirectUri || '(dynamisch aus Request-Host)'}`
         : 'CANVA_CLIENT_SECRET fehlt'
     )
   );
