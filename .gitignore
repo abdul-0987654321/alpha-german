@@ -1,0 +1,17 @@
+# Dependencies
+node_modules/
+
+# Environment variables & secrets
+.env
+.env.*
+!.env.example
+
+# Local development fallback store & temp files
+data/
+tmp/
+*.log
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+.vscode/

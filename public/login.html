@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Anmeldung · Alpha Kosmetik</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Inter:wght@400;500;600;700&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body class="login-page">
+  <main class="login-card">
+    <div class="login-lang-row">
+      <div class="lang-switch" role="group" aria-label="Language">
+        <button type="button" class="lang-btn active" data-lang="de">DE</button>
+        <button type="button" class="lang-btn" data-lang="en">EN</button>
+      </div>
+    </div>
+
+    <div class="brand-monogram">A</div>
+    <h1>Alpha Kosmetik</h1>
+    <p id="loginSubtitle">Ihr persönlicher Social-Media-Arbeitsbereich</p>
+
+    <div id="loginError" class="banner error" role="alert">
+      <span id="loginErrorText"></span>
+    </div>
+
+    <form id="loginForm">
+      <div class="field">
+        <label id="passwordLabel" class="field-label" for="passwordInput">Passwort</label>
+        <input
+          id="passwordInput"
+          class="input"
+          type="password"
+          name="password"
+          placeholder="Bitte Passwort eingeben"
+          autocomplete="current-password"
+          required
+          autofocus
+        />
+      </div>
+      <button id="loginBtn" type="submit" class="btn btn-primary btn-full btn-lg">
+        Anmelden
+      </button>
+    </form>
+  </main>
+
+  <script>
+    const LOGIN_I18N = {
+      de: {
+        title: 'Anmeldung · Alpha Kosmetik',
+        subtitle: 'Ihr persönlicher Social-Media-Arbeitsbereich',
+        passwordLabel: 'Passwort',
+        passwordPlaceholder: 'Bitte Passwort eingeben',
+        submit: 'Anmelden',
+        submitting: 'Wird geprüft…',
+        failed: 'Anmeldung fehlgeschlagen.',
+      },
+      en: {
+        title: 'Sign In · Alpha Kosmetik',
+        subtitle: 'Your personal social media workspace',
+        passwordLabel: 'Password',
+        passwordPlaceholder: 'Enter dashboard password',
+        submit: 'Sign In',
+        submitting: 'Checking…',
+        failed: 'Sign in failed.',
+      },
+    };
+
+    let currentLang = localStorage.getItem('alpha_lang') === 'en' ? 'en' : 'de';
+    const langBtns = document.querySelectorAll('.lang-btn');
+    const subtitleEl = document.getElementById('loginSubtitle');
+    const passwordLabel = document.getElementById('passwordLabel');
+    const passwordInput = document.getElementById('passwordInput');
+    const loginBtn = document.getElementById('loginBtn');
+    const form = document.getElementById('loginForm');
+    const errorBox = document.getElementById('loginError');
+    const errorText = document.getElementById('loginErrorText');
+
+    function applyLoginLang(lang) {
+      currentLang = lang === 'en' ? 'en' : 'de';
+      localStorage.setItem('alpha_lang', currentLang);
+      document.documentElement.lang = currentLang;
+      const t = LOGIN_I18N[currentLang];
+      document.title = t.title;
+      subtitleEl.textContent = t.subtitle;
+      passwordLabel.textContent = t.passwordLabel;
+      passwordInput.placeholder = t.passwordPlaceholder;
+      if (!loginBtn.disabled) loginBtn.textContent = t.submit;
+      langBtns.forEach((b) => b.classList.toggle('active', b.dataset.lang === currentLang));
+    }
+
+    langBtns.forEach((btn) => {
+      btn.addEventListener('click', () => applyLoginLang(btn.dataset.lang));
+    });
+    applyLoginLang(currentLang);
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      errorBox.classList.remove('visible');
+      const t = LOGIN_I18N[currentLang];
+      loginBtn.disabled = true;
+      loginBtn.textContent = t.submitting;
+
+      try {
+        const res = await fetch('/api/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ password: passwordInput.value }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          throw new Error(data.error || t.failed);
+        }
+        window.location.href = '/';
+      } catch (err) {
+        errorText.textContent = err.message;
+        errorBox.classList.add('visible');
+        loginBtn.disabled = false;
+        loginBtn.textContent = t.submit;
+      }
+    });
+  </script>
+</body>
+</html>

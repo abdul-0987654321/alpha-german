@@ -1,0 +1,1238 @@
+// Alpha Kosmetik Social Media Dashboard — Client Application (DE / EN)
+
+const I18N = {
+  de: {
+    pageTitle: 'Alpha Kosmetik · Social Media Studio',
+    navCreate: 'Beitrag erstellen',
+    navHistory: 'Geplant & Verlauf',
+    navSettings: 'Einstellungen',
+    step1Title: 'Foto oder Video',
+    step1Subtitle: 'Laden Sie ein Foto oder CapCut-Video hoch – oder gestalten Sie eine Canva-Vorlage.',
+    dropzoneTitle: 'Foto oder Video hier ablegen oder klicken',
+    dropzoneHint: 'Unterstützt JPG, PNG sowie MP4 / MOV (auch direkt aus CapCut)',
+    removeBtn: 'Entfernen',
+    orDivider: 'oder',
+    canvaToggleShow: 'Mit Canva-Vorlage gestalten',
+    canvaToggleHide: 'Canva-Bereich ausblenden',
+    canvaPhotoLabel: 'Foto für die Vorlage (optional, falls oben noch kein Foto gewählt wurde)',
+    canvaTitleLabel: 'Titel auf dem Bild',
+    canvaTitlePlaceholder: 'z. B. PowerShape 3MAX+',
+    canvaSubtitleLabel: 'Untertitel auf dem Bild',
+    canvaSubtitlePlaceholder: 'z. B. Straffe Haut & weniger Cellulite',
+    canvaGenerateBtn: 'Canva-Bild jetzt erstellen',
+    canvaGeneratingBtn: 'Canva-Bild wird gestaltet… (ca. 10 Sek.)',
+    canvaPreviewCaption: 'Ihre fertige Canva-Vorlage:',
+    step2Title: 'Text & Hashtags',
+    step2Subtitle: 'Wählen Sie eine Behandlung für einen passenden Text im stilvollen «Sie»-Ton.',
+    noteLabel: 'Kurze Notiz (optional)',
+    notePlaceholder: 'z. B. freie Termine diese Woche oder Frühlingsstimmung',
+    generateCaptionBtn: 'Text mit KI erstellen',
+    generatingCaptionBtn: 'Text wird erstellt…',
+    captionLabel: 'Ihr Beitragstext (jederzeit anpassbar)',
+    captionPlaceholder: 'Hier erscheint Ihr fertiger Beitragstext inklusive Hashtags…',
+    charHint: "Empfohlen für Instagram: bis 2'200 Zeichen",
+    step3Title: 'Veröffentlichen',
+    step3Subtitle: 'Wählen Sie die Kanäle und ob der Beitrag sofort oder geplant erscheinen soll.',
+    modeNow: 'Jetzt posten',
+    modeSchedule: 'Später planen',
+    dateLabel: 'Datum',
+    timeLabel: 'Uhrzeit',
+    timezoneNote: 'Zeitzone: Schweiz (Europe/Zurich)',
+    submitNow: 'Jetzt veröffentlichen',
+    submitSchedule: 'Beitrag jetzt planen',
+    submittingNow: 'Wird veröffentlicht…',
+    submittingSchedule: 'Wird geplant…',
+    transferringCanva: 'Canva-Bild wird übertragen…',
+    previewLabel: 'Live-Vorschau',
+    igLocation: 'Schweiz · alpha-kosmetik.ch',
+    phoneMediaPlaceholder: 'Ihr Foto oder Video erscheint hier in der Vorschau.',
+    phoneCaptionPlaceholder: 'Ihr Beitragstext erscheint hier, sobald Sie Text schreiben oder erstellen lassen…',
+    historyHeading: 'Geplant & Verlauf',
+    refreshBtn: 'Aktualisieren',
+    settingsHeading: 'Einstellungen & Verbindungen',
+    checkStatusBtn: 'Status prüfen',
+    canvaConnectBtn: 'Mit Canva verbinden',
+    canvaDisconnectBtn: 'Canva-Verbindung trennen',
+    aiHeading: 'KI-Text',
+    storageHeading: 'Speicher',
+    logoutBtn: 'Abmelden',
+    uploadPrep: 'Upload wird vorbereitet…',
+    uploading: 'Datei wird hochgeladen…',
+    uploadDone: 'Upload abgeschlossen',
+    badgeVideo: 'Video',
+    badgePhoto: 'Foto',
+    badgeCanva: 'Canva',
+    errInvalidFile: 'Bitte wählen Sie eine Bilddatei (JPG, PNG) oder ein Video (MP4, MOV).',
+    errCanvaNeedInput: 'Bitte wählen Sie ein Foto oder geben Sie einen Titel für Ihre Canva-Vorlage ein.',
+    okCanvaCreated: 'Ihre Canva-Vorlage wurde erfolgreich erstellt und in der Vorschau geladen.',
+    okCanvaConnected: 'Canva Pro wurde erfolgreich verbunden!',
+    okCanvaDisconnected: 'Canva-Verbindung wurde getrennt.',
+    confirmCanvaDisconnect: 'Möchten Sie die Verbindung zu Canva trennen?',
+    errNeedMedia: 'Bitte laden Sie in Schritt 1 zuerst ein Foto oder Video hoch.',
+    infoStillUploading: 'Ihre Datei wird noch hochgeladen. Bitte warten Sie einen kurzen Moment.',
+    errNeedCaption: 'Bitte erstellen oder schreiben Sie in Schritt 2 einen Beitragstext.',
+    errNeedPlatform: 'Bitte wählen Sie mindestens Instagram oder Facebook aus.',
+    errNeedScheduleDate: 'Bitte wählen Sie Datum und Uhrzeit für die geplante Veröffentlichung.',
+    errFutureDate: 'Bitte wählen Sie einen Zeitpunkt in der Zukunft.',
+    okScheduled: 'Wunderbar! Ihr Beitrag wurde erfolgreich geplant.',
+    okPublished: 'Wunderbar! Ihr Beitrag wurde erfolgreich veröffentlicht.',
+    loadingPosts: 'Beiträge werden geladen…',
+    emptyPosts: 'Noch keine Beiträge vorhanden. Erstellen Sie Ihren ersten Beitrag im ersten Reiter.',
+    statusScheduled: 'Geplant',
+    statusPublished: 'Veröffentlicht',
+    statusPartial: 'Teilweise',
+    statusFailed: 'Fehlgeschlagen',
+    scheduledForPrefix: 'Geplant für ',
+    timeSuffix: ' Uhr',
+    noImage: 'Kein Bild',
+    retryBtn: 'Erneut versuchen',
+    retryingBtn: 'Wird gesendet…',
+    okRetried: 'Beitrag wurde erneut gesendet.',
+    deleteBtn: 'Löschen',
+    confirmDelete: 'Möchten Sie diesen Beitrag wirklich entfernen?',
+    okDeleted: 'Beitrag wurde entfernt.',
+    pillConnected: 'Verbunden',
+    pillDisconnected: 'Nicht verbunden',
+    pillNotConfigured: 'Noch nicht verbunden',
+    pillConnError: 'Verbindungsfehler',
+    pillNoAccount: 'Kein Konto verknüpft',
+    pillReady: 'Bereit',
+    pillNotSetup: 'Nicht eingerichtet',
+    pillLocalDev: 'Lokal (Testbetrieb)',
+    pillError: 'Fehler',
+    zernioNotConfigured: 'Zernio ist noch nicht eingerichtet. Bitte API-Schlüssel hinterlegen.',
+    zernioNoAccounts: 'Bitte verbinden Sie Instagram und Facebook in Ihrem Zernio-Konto.',
+    zernioConnected: 'Ihre Social-Media-Kanäle sind einsatzbereit.',
+    canvaConnectedDetail: 'Canva Pro ist verbunden (Vorlage {id}).',
+    canvaReadyToConnect: 'Klicken Sie unten auf «Mit Canva verbinden», um Vorlagen direkt zu gestalten.',
+    canvaMissingSecret: 'Canva Client-Secret ist auf dem Server noch nicht hinterlegt.',
+    openaiActive: 'Automatische Text- & Hashtag-Erstellung ist aktiv.',
+    openaiMissing: 'OpenAI API-Schlüssel fehlt noch.',
+    storageSheetsOk: 'Beiträge & Canva-Zugang werden dauerhaft in Google Sheets gespeichert.',
+    storageLocalDetail: 'Google Sheets nicht konfiguriert – Daten werden lokal in data/store.json gespeichert.',
+    activeLabel: 'Aktiv',
+  },
+  en: {
+    pageTitle: 'Alpha Kosmetik · Social Media Studio',
+    navCreate: 'Create Post',
+    navHistory: 'Scheduled & History',
+    navSettings: 'Settings',
+    step1Title: 'Photo or Video',
+    step1Subtitle: 'Upload a photo or CapCut video – or generate a branded Canva template.',
+    dropzoneTitle: 'Drop photo or video here, or click to browse',
+    dropzoneHint: 'Supports JPG, PNG as well as MP4 / MOV (including CapCut exports)',
+    removeBtn: 'Remove',
+    orDivider: 'or',
+    canvaToggleShow: 'Design with Canva Template',
+    canvaToggleHide: 'Hide Canva Designer',
+    canvaPhotoLabel: 'Photo for template (optional if already uploaded above)',
+    canvaTitleLabel: 'Title on image',
+    canvaTitlePlaceholder: 'e.g. PowerShape 3MAX+',
+    canvaSubtitleLabel: 'Subtitle on image',
+    canvaSubtitlePlaceholder: 'e.g. Smooth skin & body contouring',
+    canvaGenerateBtn: 'Generate Canva Image',
+    canvaGeneratingBtn: 'Creating Canva design… (approx. 10s)',
+    canvaPreviewCaption: 'Your generated Canva template:',
+    step2Title: 'Caption & Hashtags',
+    step2Subtitle: 'Pick a treatment to generate a polished German ("Sie") salon caption.',
+    noteLabel: 'Short note (optional)',
+    notePlaceholder: 'e.g. open appointments this week or spring special',
+    generateCaptionBtn: 'Generate Caption with AI',
+    generatingCaptionBtn: 'Generating caption…',
+    captionLabel: 'Your post caption (editable anytime)',
+    captionPlaceholder: 'Your generated caption and hashtags will appear here…',
+    charHint: 'Recommended for Instagram: up to 2,200 characters',
+    step3Title: 'Publish',
+    step3Subtitle: 'Choose your channels and whether to publish now or schedule for later.',
+    modeNow: 'Post Now',
+    modeSchedule: 'Schedule Later',
+    dateLabel: 'Date',
+    timeLabel: 'Time',
+    timezoneNote: 'Timezone: Switzerland (Europe/Zurich)',
+    submitNow: 'Publish Now',
+    submitSchedule: 'Schedule Post',
+    submittingNow: 'Publishing…',
+    submittingSchedule: 'Scheduling…',
+    transferringCanva: 'Uploading Canva image…',
+    previewLabel: 'Live Preview',
+    igLocation: 'Switzerland · alpha-kosmetik.ch',
+    phoneMediaPlaceholder: 'Your photo or video preview will appear here.',
+    phoneCaptionPlaceholder: 'Your post caption will appear here as you type or generate it…',
+    historyHeading: 'Scheduled & History',
+    refreshBtn: 'Refresh',
+    settingsHeading: 'Settings & Connections',
+    checkStatusBtn: 'Check Status',
+    canvaConnectBtn: 'Connect with Canva',
+    canvaDisconnectBtn: 'Disconnect Canva',
+    aiHeading: 'AI Text',
+    storageHeading: 'Storage',
+    logoutBtn: 'Sign Out',
+    uploadPrep: 'Preparing upload…',
+    uploading: 'Uploading file…',
+    uploadDone: 'Upload complete',
+    badgeVideo: 'Video',
+    badgePhoto: 'Photo',
+    badgeCanva: 'Canva',
+    errInvalidFile: 'Please select an image file (JPG, PNG) or a video (MP4, MOV).',
+    errCanvaNeedInput: 'Please choose a photo or enter a title for your Canva template.',
+    okCanvaCreated: 'Your Canva template was created and loaded into the preview.',
+    okCanvaConnected: 'Canva Pro connected successfully!',
+    okCanvaDisconnected: 'Canva connection disconnected.',
+    confirmCanvaDisconnect: 'Do you want to disconnect Canva?',
+    errNeedMedia: 'Please upload a photo or video in Step 1 first.',
+    infoStillUploading: 'Your file is still uploading. Please wait a moment.',
+    errNeedCaption: 'Please write or generate a caption in Step 2.',
+    errNeedPlatform: 'Please select Instagram and/or Facebook.',
+    errNeedScheduleDate: 'Please choose a date and time for scheduling.',
+    errFutureDate: 'Please choose a date and time in the future.',
+    okScheduled: 'Great! Your post has been scheduled.',
+    okPublished: 'Great! Your post has been published.',
+    loadingPosts: 'Loading posts…',
+    emptyPosts: 'No posts yet. Create your first post in the first tab.',
+    statusScheduled: 'Scheduled',
+    statusPublished: 'Published',
+    statusPartial: 'Partial',
+    statusFailed: 'Failed',
+    scheduledForPrefix: 'Scheduled for ',
+    timeSuffix: '',
+    noImage: 'No media',
+    retryBtn: 'Retry',
+    retryingBtn: 'Sending…',
+    okRetried: 'Post re-sent successfully.',
+    deleteBtn: 'Delete',
+    confirmDelete: 'Are you sure you want to remove this post?',
+    okDeleted: 'Post removed.',
+    pillConnected: 'Connected',
+    pillDisconnected: 'Disconnected',
+    pillNotConfigured: 'Not connected yet',
+    pillConnError: 'Connection error',
+    pillNoAccount: 'No account linked',
+    pillReady: 'Ready',
+    pillNotSetup: 'Not configured',
+    pillLocalDev: 'Local (Dev Mode)',
+    pillError: 'Error',
+    zernioNotConfigured: 'Zernio is not configured yet. Add ZERNIO_API_KEY in environment variables.',
+    zernioNoAccounts: 'Please connect Instagram and Facebook inside your Zernio account.',
+    zernioConnected: 'Your social media channels are ready.',
+    canvaConnectedDetail: 'Canva Pro is connected (Template {id}).',
+    canvaReadyToConnect: 'Click "Connect with Canva" below to enable branded templates.',
+    canvaMissingSecret: 'CANVA_CLIENT_SECRET is not configured on the server yet.',
+    openaiActive: 'Automatic caption & hashtag generation is active.',
+    openaiMissing: 'OPENAI_API_KEY is missing.',
+    storageSheetsOk: 'Posts & Canva tokens are persisted in Google Sheets.',
+    storageLocalDetail: 'Google Sheets not configured – storing locally in data/store.json.',
+    activeLabel: 'Active',
+  },
+};
+
+const state = {
+  lang: localStorage.getItem('alpha_lang') === 'en' ? 'en' : 'de',
+  activeTab: 'erstellen',
+  selectedTreatment: '',
+  media: {
+    publicUrl: '',
+    localPreviewUrl: '',
+    mediaType: 'image',
+    filename: '',
+    uploading: false,
+    fromCanva: false,
+    canvaDesignId: '',
+    rawFile: null,
+  },
+  mode: 'now', // 'now' | 'schedule'
+  submitting: false,
+  canvaGenerating: false,
+  lastStatusData: null,
+};
+
+function t(key) {
+  return I18N[state.lang]?.[key] ?? I18N.de[key] ?? key;
+}
+
+// DOM References
+const langBtns = document.querySelectorAll('.lang-btn');
+const navTabs = document.querySelectorAll('.nav-tab');
+const tabPanels = document.querySelectorAll('.tab-panel');
+const globalBanner = document.getElementById('globalBanner');
+const globalBannerText = document.getElementById('globalBannerText');
+const globalBannerClose = document.getElementById('globalBannerClose');
+
+const dropzone = document.getElementById('dropzone');
+const mediaFileInput = document.getElementById('mediaFileInput');
+const uploadProgress = document.getElementById('uploadProgress');
+const progressBarFill = document.getElementById('progressBarFill');
+const progressStatusText = document.getElementById('progressStatusText');
+const progressPercentText = document.getElementById('progressPercentText');
+const mediaSelectedBar = document.getElementById('mediaSelectedBar');
+const mediaTypeBadge = document.getElementById('mediaTypeBadge');
+const mediaSelectedName = document.getElementById('mediaSelectedName');
+const clearMediaBtn = document.getElementById('clearMediaBtn');
+
+const toggleCanvaBtn = document.getElementById('toggleCanvaBtn');
+const canvaPanel = document.getElementById('canvaPanel');
+const canvaPhotoInput = document.getElementById('canvaPhotoInput');
+const canvaTitleInput = document.getElementById('canvaTitleInput');
+const canvaSubtitleInput = document.getElementById('canvaSubtitleInput');
+const generateCanvaBtn = document.getElementById('generateCanvaBtn');
+const canvaResultPreview = document.getElementById('canvaResultPreview');
+const canvaPreviewImg = document.getElementById('canvaPreviewImg');
+
+const treatmentChips = document.querySelectorAll('#treatmentChips .chip-btn');
+const noteInput = document.getElementById('noteInput');
+const generateCaptionBtn = document.getElementById('generateCaptionBtn');
+const captionInput = document.getElementById('captionInput');
+const charCount = document.getElementById('charCount');
+
+const platformInstagram = document.getElementById('platformInstagram');
+const platformFacebook = document.getElementById('platformFacebook');
+const igCheckCard = document.getElementById('igCheckCard');
+const fbCheckCard = document.getElementById('fbCheckCard');
+const modeNowBtn = document.getElementById('modeNowBtn');
+const modeScheduleBtn = document.getElementById('modeScheduleBtn');
+const scheduleFields = document.getElementById('scheduleFields');
+const scheduleDateInput = document.getElementById('scheduleDateInput');
+const scheduleTimeInput = document.getElementById('scheduleTimeInput');
+const submitPostBtn = document.getElementById('submitPostBtn');
+
+const phoneMediaBox = document.getElementById('phoneMediaBox');
+const phoneCaptionBox = document.getElementById('phoneCaptionBox');
+
+const refreshPostsBtn = document.getElementById('refreshPostsBtn');
+const postsList = document.getElementById('postsList');
+
+const refreshStatusBtn = document.getElementById('refreshStatusBtn');
+const logoutBtn = document.getElementById('logoutBtn');
+const canvaConnectBtn = document.getElementById('canvaConnectBtn');
+const canvaDisconnectBtn = document.getElementById('canvaDisconnectBtn');
+
+// ---------------------------------------------------------------------------
+// Language Switcher (DE / EN)
+// ---------------------------------------------------------------------------
+function applyLanguage(lang) {
+  state.lang = lang === 'en' ? 'en' : 'de';
+  localStorage.setItem('alpha_lang', state.lang);
+  document.documentElement.lang = state.lang;
+  document.title = t('pageTitle');
+
+  langBtns.forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.lang === state.lang);
+  });
+
+  document.querySelectorAll('[data-i18n]').forEach((el) => {
+    const key = el.getAttribute('data-i18n');
+    if (key) el.textContent = t(key);
+  });
+
+  document.querySelectorAll('[data-i18n-placeholder]').forEach((el) => {
+    const key = el.getAttribute('data-i18n-placeholder');
+    if (key) el.setAttribute('placeholder', t(key));
+  });
+
+  toggleCanvaBtn.textContent = canvaPanel.classList.contains('visible')
+    ? t('canvaToggleHide')
+    : t('canvaToggleShow');
+
+  if (!state.canvaGenerating) {
+    generateCanvaBtn.textContent = t('canvaGenerateBtn');
+  }
+  if (!state.submitting) {
+    submitPostBtn.textContent =
+      state.mode === 'schedule' ? t('submitSchedule') : t('submitNow');
+  }
+
+  updatePhoneMediaPreview();
+  updatePhoneCaptionPreview();
+
+  if (state.activeTab === 'verlauf') {
+    loadPosts();
+  } else if (state.activeTab === 'einstellungen' && state.lastStatusData) {
+    renderStatus(state.lastStatusData);
+  }
+}
+
+langBtns.forEach((btn) => {
+  btn.addEventListener('click', () => applyLanguage(btn.dataset.lang));
+});
+
+// ---------------------------------------------------------------------------
+// Helpers & Banners
+// ---------------------------------------------------------------------------
+function showBanner(message, type = 'info') {
+  globalBannerText.textContent = message;
+  globalBanner.className = `banner visible ${type}`;
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function hideBanner() {
+  globalBanner.className = 'banner';
+  globalBannerText.textContent = '';
+}
+
+globalBannerClose.addEventListener('click', hideBanner);
+
+async function apiFetch(url, options = {}) {
+  const res = await fetch(url, options);
+  if (res.status === 401) {
+    window.location.href = '/login';
+    throw new Error('Unauthorized');
+  }
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const err = new Error(data.error || `Request failed (${res.status}).`);
+    err.status = res.status;
+    err.code = data.code;
+    throw err;
+  }
+  return data;
+}
+
+// ---------------------------------------------------------------------------
+// Navigation Tabs
+// ---------------------------------------------------------------------------
+function switchTab(tabName) {
+  state.activeTab = tabName;
+  navTabs.forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.tab === tabName);
+  });
+  tabPanels.forEach((panel) => {
+    panel.classList.toggle('active', panel.id === `tab-${tabName}`);
+  });
+
+  if (tabName === 'verlauf') {
+    loadPosts();
+  } else if (tabName === 'einstellungen') {
+    loadStatus();
+  }
+}
+
+navTabs.forEach((btn) => {
+  btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+});
+
+// ---------------------------------------------------------------------------
+// Live Preview Updates
+// ---------------------------------------------------------------------------
+function updatePhoneMediaPreview() {
+  const src = state.media.localPreviewUrl || state.media.publicUrl;
+  phoneMediaBox.innerHTML = '';
+
+  if (!src) {
+    const placeholder = document.createElement('div');
+    placeholder.className = 'ig-media-placeholder';
+    placeholder.textContent = t('phoneMediaPlaceholder');
+    phoneMediaBox.appendChild(placeholder);
+    return;
+  }
+
+  if (state.media.mediaType === 'video') {
+    const video = document.createElement('video');
+    video.src = src;
+    video.controls = true;
+    video.muted = true;
+    video.playsInline = true;
+    phoneMediaBox.appendChild(video);
+  } else {
+    const img = document.createElement('img');
+    img.src = src;
+    img.alt = 'Preview';
+    phoneMediaBox.appendChild(img);
+  }
+}
+
+function updatePhoneCaptionPreview() {
+  const text = captionInput.value.trim();
+  const len = captionInput.value.length;
+  const locale = state.lang === 'en' ? 'en-US' : 'de-CH';
+  charCount.textContent = `${len.toLocaleString(locale)} / ${(2200).toLocaleString(locale)}`;
+
+  if (!text) {
+    phoneCaptionBox.innerHTML = '';
+    const span = document.createElement('span');
+    span.className = 'ig-caption-placeholder';
+    span.textContent = t('phoneCaptionPlaceholder');
+    phoneCaptionBox.appendChild(span);
+  } else {
+    phoneCaptionBox.textContent = captionInput.value;
+  }
+}
+
+captionInput.addEventListener('input', updatePhoneCaptionPreview);
+
+// ---------------------------------------------------------------------------
+// Step 1: Direct Media Upload via Zernio Presign
+// ---------------------------------------------------------------------------
+function uploadFileWithProgress(uploadUrl, fileOrBlob, contentType, onProgress) {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('PUT', uploadUrl, true);
+    xhr.setRequestHeader('Content-Type', contentType || 'application/octet-stream');
+
+    xhr.upload.addEventListener('progress', (e) => {
+      if (e.lengthComputable && typeof onProgress === 'function') {
+        onProgress(Math.round((e.loaded / e.total) * 100));
+      }
+    });
+
+    xhr.addEventListener('load', () => {
+      if (xhr.status >= 200 && xhr.status < 300) {
+        resolve();
+      } else {
+        reject(new Error(`Direct upload failed (HTTP ${xhr.status}).`));
+      }
+    });
+
+    xhr.addEventListener('error', () => {
+      reject(new Error('Network error while uploading media.'));
+    });
+
+    xhr.send(fileOrBlob);
+  });
+}
+
+async function uploadBlobToZernio(fileOrBlob, filename, contentType) {
+  uploadProgress.classList.add('visible');
+  progressBarFill.style.width = '5%';
+  progressStatusText.textContent = t('uploadPrep');
+  progressPercentText.textContent = '5%';
+
+  const presign = await apiFetch('/api/media/presign', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      filename,
+      contentType,
+      size: fileOrBlob.size,
+    }),
+  });
+
+  progressStatusText.textContent = t('uploading');
+  await uploadFileWithProgress(presign.uploadUrl, fileOrBlob, contentType, (pct) => {
+    const scaled = Math.max(10, pct);
+    progressBarFill.style.width = `${scaled}%`;
+    progressPercentText.textContent = `${scaled}%`;
+  });
+
+  progressStatusText.textContent = t('uploadDone');
+  progressPercentText.textContent = '100%';
+  setTimeout(() => {
+    uploadProgress.classList.remove('visible');
+  }, 900);
+
+  return presign.publicUrl;
+}
+
+function resetMediaState() {
+  if (state.media.localPreviewUrl && state.media.localPreviewUrl.startsWith('blob:')) {
+    URL.revokeObjectURL(state.media.localPreviewUrl);
+  }
+  state.media = {
+    publicUrl: '',
+    localPreviewUrl: '',
+    mediaType: 'image',
+    filename: '',
+    uploading: false,
+    fromCanva: false,
+    canvaDesignId: '',
+    rawFile: null,
+  };
+  mediaFileInput.value = '';
+  mediaSelectedBar.classList.remove('visible');
+  uploadProgress.classList.remove('visible');
+  canvaResultPreview.classList.remove('visible');
+  updatePhoneMediaPreview();
+}
+
+clearMediaBtn.addEventListener('click', resetMediaState);
+
+async function handleFileSelected(file) {
+  if (!file) return;
+  hideBanner();
+
+  const isVideo = file.type.startsWith('video/');
+  const isImage = file.type.startsWith('image/');
+  if (!isVideo && !isImage) {
+    showBanner(t('errInvalidFile'), 'error');
+    return;
+  }
+
+  if (state.media.localPreviewUrl && state.media.localPreviewUrl.startsWith('blob:')) {
+    URL.revokeObjectURL(state.media.localPreviewUrl);
+  }
+
+  const localUrl = URL.createObjectURL(file);
+  state.media = {
+    publicUrl: '',
+    localPreviewUrl: localUrl,
+    mediaType: isVideo ? 'video' : 'image',
+    filename: file.name,
+    uploading: true,
+    fromCanva: false,
+    canvaDesignId: '',
+    rawFile: isImage ? file : null,
+  };
+
+  mediaTypeBadge.textContent = isVideo ? t('badgeVideo') : t('badgePhoto');
+  mediaSelectedName.textContent = file.name;
+  mediaSelectedBar.classList.add('visible');
+  updatePhoneMediaPreview();
+
+  try {
+    const publicUrl = await uploadBlobToZernio(
+      file,
+      file.name,
+      file.type || (isVideo ? 'video/mp4' : 'image/jpeg')
+    );
+    state.media.publicUrl = publicUrl;
+    state.media.uploading = false;
+  } catch (err) {
+    state.media.uploading = false;
+    uploadProgress.classList.remove('visible');
+    showBanner(err.message, 'error');
+  }
+}
+
+dropzone.addEventListener('click', () => mediaFileInput.click());
+dropzone.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' || e.key === ' ') {
+    e.preventDefault();
+    mediaFileInput.click();
+  }
+});
+
+mediaFileInput.addEventListener('change', (e) => {
+  if (e.target.files?.[0]) {
+    handleFileSelected(e.target.files[0]);
+  }
+});
+
+dropzone.addEventListener('dragover', (e) => {
+  e.preventDefault();
+  dropzone.classList.add('dragover');
+});
+
+dropzone.addEventListener('dragleave', () => {
+  dropzone.classList.remove('dragover');
+});
+
+dropzone.addEventListener('drop', (e) => {
+  e.preventDefault();
+  dropzone.classList.remove('dragover');
+  if (e.dataTransfer?.files?.[0]) {
+    handleFileSelected(e.dataTransfer.files[0]);
+  }
+});
+
+// ---------------------------------------------------------------------------
+// Step 1b: Canva Brand Template Generator
+// ---------------------------------------------------------------------------
+toggleCanvaBtn.addEventListener('click', () => {
+  const isOpen = canvaPanel.classList.toggle('visible');
+  toggleCanvaBtn.textContent = isOpen ? t('canvaToggleHide') : t('canvaToggleShow');
+});
+
+generateCanvaBtn.addEventListener('click', async () => {
+  if (state.canvaGenerating) return;
+  hideBanner();
+
+  const title = canvaTitleInput.value.trim();
+  const subtitle = canvaSubtitleInput.value.trim();
+  const chosenFile = canvaPhotoInput.files?.[0] || state.media.rawFile || null;
+
+  if (!chosenFile && !title && !subtitle) {
+    showBanner(t('errCanvaNeedInput'), 'error');
+    return;
+  }
+
+  state.canvaGenerating = true;
+  generateCanvaBtn.disabled = true;
+  generateCanvaBtn.textContent = t('canvaGeneratingBtn');
+
+  try {
+    const formData = new FormData();
+    formData.append('title', title);
+    formData.append('subtitle', subtitle);
+    if (chosenFile) {
+      formData.append('file', chosenFile);
+    } else if (state.media.publicUrl && state.media.mediaType === 'image') {
+      formData.append('imageUrl', state.media.publicUrl);
+    }
+
+    const res = await fetch('/api/canva/generate', {
+      method: 'POST',
+      body: formData,
+    });
+    if (res.status === 401) {
+      window.location.href = '/login';
+      return;
+    }
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      const err = new Error(data.error || 'Canva generation failed.');
+      err.code = data.code;
+      throw err;
+    }
+
+    const previewSrc = data.previewUrl || data.exportUrl;
+    canvaPreviewImg.src = previewSrc;
+    canvaResultPreview.classList.add('visible');
+
+    state.media = {
+      publicUrl: '',
+      localPreviewUrl: previewSrc,
+      mediaType: 'image',
+      filename: `canva-${data.designId}.png`,
+      uploading: false,
+      fromCanva: true,
+      canvaDesignId: data.designId,
+      rawFile: chosenFile,
+    };
+
+    mediaTypeBadge.textContent = t('badgeCanva');
+    mediaSelectedName.textContent = `Canva (${title || 'Template'})`;
+    mediaSelectedBar.classList.add('visible');
+    updatePhoneMediaPreview();
+
+    showBanner(t('okCanvaCreated'), 'success');
+  } catch (err) {
+    if (err.code === 'CANVA_NOT_CONNECTED') {
+      showBanner(err.message, 'info');
+    } else {
+      showBanner(err.message, 'error');
+    }
+  } finally {
+    state.canvaGenerating = false;
+    generateCanvaBtn.disabled = false;
+    generateCanvaBtn.textContent = t('canvaGenerateBtn');
+  }
+});
+
+// ---------------------------------------------------------------------------
+// Step 2: OpenAI Caption Generator
+// ---------------------------------------------------------------------------
+treatmentChips.forEach((chip) => {
+  chip.addEventListener('click', () => {
+    const val = chip.dataset.treatment;
+    if (state.selectedTreatment === val) {
+      state.selectedTreatment = '';
+      chip.classList.remove('active');
+    } else {
+      state.selectedTreatment = val;
+      treatmentChips.forEach((c) => c.classList.toggle('active', c === chip));
+    }
+  });
+});
+
+generateCaptionBtn.addEventListener('click', async () => {
+  hideBanner();
+  generateCaptionBtn.disabled = true;
+  generateCaptionBtn.textContent = t('generatingCaptionBtn');
+
+  try {
+    const data = await apiFetch('/api/caption', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        treatment: state.selectedTreatment,
+        note: noteInput.value.trim(),
+        mediaType: state.media.mediaType,
+      }),
+    });
+
+    captionInput.value = data.caption || '';
+    updatePhoneCaptionPreview();
+  } catch (err) {
+    showBanner(err.message, 'error');
+  } finally {
+    generateCaptionBtn.disabled = false;
+    generateCaptionBtn.textContent = t('generateCaptionBtn');
+  }
+});
+
+// ---------------------------------------------------------------------------
+// Step 3: Publish / Schedule Controls
+// ---------------------------------------------------------------------------
+function syncCheckCardStyle() {
+  igCheckCard.classList.toggle('checked', platformInstagram.checked);
+  fbCheckCard.classList.toggle('checked', platformFacebook.checked);
+}
+
+platformInstagram.addEventListener('change', syncCheckCardStyle);
+platformFacebook.addEventListener('change', syncCheckCardStyle);
+
+function setDefaultScheduleDateTime() {
+  if (scheduleDateInput.value && scheduleTimeInput.value) return;
+  const now = new Date(Date.now() + 60 * 60 * 1000);
+  const parts = new Intl.DateTimeFormat('sv-SE', {
+    timeZone: 'Europe/Zurich',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+  })
+    .format(now)
+    .split(' ');
+  if (parts.length === 2) {
+    scheduleDateInput.value = parts[0];
+    scheduleTimeInput.value = parts[1];
+  }
+}
+
+function setMode(mode) {
+  state.mode = mode;
+  modeNowBtn.classList.toggle('active', mode === 'now');
+  modeScheduleBtn.classList.toggle('active', mode === 'schedule');
+  scheduleFields.classList.toggle('visible', mode === 'schedule');
+
+  if (mode === 'schedule') {
+    setDefaultScheduleDateTime();
+    submitPostBtn.textContent = t('submitSchedule');
+  } else {
+    submitPostBtn.textContent = t('submitNow');
+  }
+}
+
+modeNowBtn.addEventListener('click', () => setMode('now'));
+modeScheduleBtn.addEventListener('click', () => setMode('schedule'));
+
+function zurichDateTimeToIso(dateStr, timeStr) {
+  const [y, m, d] = dateStr.split('-').map(Number);
+  const [hh, mm] = timeStr.split(':').map(Number);
+  const utcGuess = new Date(Date.UTC(y, m - 1, d, hh, mm, 0));
+
+  const fmt = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'Europe/Zurich',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hour12: false,
+  });
+
+  const map = {};
+  for (const p of fmt.formatToParts(utcGuess)) {
+    if (p.type !== 'literal') map[p.type] = Number(p.value);
+  }
+  const zurichAsUtc = Date.UTC(
+    map.year,
+    map.month - 1,
+    map.day,
+    map.hour === 24 ? 0 : map.hour,
+    map.minute,
+    map.second
+  );
+  const offsetMs = zurichAsUtc - utcGuess.getTime();
+  return new Date(utcGuess.getTime() - offsetMs).toISOString();
+}
+
+submitPostBtn.addEventListener('click', async () => {
+  if (state.submitting) return;
+  hideBanner();
+
+  const caption = captionInput.value.trim();
+  const platforms = [];
+  if (platformInstagram.checked) platforms.push('instagram');
+  if (platformFacebook.checked) platforms.push('facebook');
+
+  if (!state.media.localPreviewUrl && !state.media.publicUrl) {
+    showBanner(t('errNeedMedia'), 'error');
+    return;
+  }
+  if (state.media.uploading) {
+    showBanner(t('infoStillUploading'), 'info');
+    return;
+  }
+  if (!caption) {
+    showBanner(t('errNeedCaption'), 'error');
+    return;
+  }
+  if (platforms.length === 0) {
+    showBanner(t('errNeedPlatform'), 'error');
+    return;
+  }
+
+  let scheduledFor = '';
+  if (state.mode === 'schedule') {
+    if (!scheduleDateInput.value || !scheduleTimeInput.value) {
+      showBanner(t('errNeedScheduleDate'), 'error');
+      return;
+    }
+    scheduledFor = zurichDateTimeToIso(scheduleDateInput.value, scheduleTimeInput.value);
+    if (new Date(scheduledFor) <= new Date()) {
+      showBanner(t('errFutureDate'), 'error');
+      return;
+    }
+  }
+
+  state.submitting = true;
+  submitPostBtn.disabled = true;
+  submitPostBtn.textContent =
+    state.mode === 'schedule' ? t('submittingSchedule') : t('submittingNow');
+
+  try {
+    if (state.media.fromCanva && !state.media.publicUrl) {
+      submitPostBtn.textContent = t('transferringCanva');
+      const imgRes = await fetch(state.media.localPreviewUrl);
+      if (!imgRes.ok) {
+        throw new Error('Canva image could not be loaded.');
+      }
+      const blob = await imgRes.blob();
+      state.media.publicUrl = await uploadBlobToZernio(
+        blob,
+        state.media.filename || 'canva-design.png',
+        blob.type || 'image/png'
+      );
+      submitPostBtn.textContent =
+        state.mode === 'schedule' ? t('submittingSchedule') : t('submittingNow');
+    }
+
+    if (!state.media.publicUrl) {
+      throw new Error(t('errNeedMedia'));
+    }
+
+    await apiFetch('/api/posts', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        caption,
+        mediaUrl: state.media.publicUrl,
+        mediaType: state.media.mediaType,
+        platforms,
+        mode: state.mode,
+        scheduledFor,
+        canvaDesignId: state.media.canvaDesignId || '',
+      }),
+    });
+
+    showBanner(state.mode === 'schedule' ? t('okScheduled') : t('okPublished'), 'success');
+
+    resetMediaState();
+    captionInput.value = '';
+    noteInput.value = '';
+    state.selectedTreatment = '';
+    treatmentChips.forEach((c) => c.classList.remove('active'));
+    updatePhoneCaptionPreview();
+  } catch (err) {
+    showBanner(err.message, 'error');
+  } finally {
+    state.submitting = false;
+    submitPostBtn.disabled = false;
+    submitPostBtn.textContent =
+      state.mode === 'schedule' ? t('submitSchedule') : t('submitNow');
+  }
+});
+
+// ---------------------------------------------------------------------------
+// Tab 2: Geplant & Verlauf
+// ---------------------------------------------------------------------------
+function formatZurichDate(isoStr) {
+  if (!isoStr) return '';
+  try {
+    const locale = state.lang === 'en' ? 'en-GB' : 'de-CH';
+    return (
+      new Intl.DateTimeFormat(locale, {
+        timeZone: 'Europe/Zurich',
+        day: '2-digit',
+        month: '2-digit',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+      }).format(new Date(isoStr)) + t('timeSuffix')
+    );
+  } catch {
+    return isoStr;
+  }
+}
+
+function formatPlatformNames(platforms) {
+  return (platforms || [])
+    .map((p) => (p === 'instagram' ? 'Instagram' : p === 'facebook' ? 'Facebook' : p))
+    .join(' · ');
+}
+
+function getStatusInfo(status) {
+  const map = {
+    scheduled: { text: t('statusScheduled'), cls: 'status-scheduled' },
+    published: { text: t('statusPublished'), cls: 'status-published' },
+    partial: { text: t('statusPartial'), cls: 'status-partial' },
+    failed: { text: t('statusFailed'), cls: 'status-failed' },
+  };
+  return map[status] || map.scheduled;
+}
+
+async function loadPosts() {
+  postsList.innerHTML = `<div class="empty-state">${t('loadingPosts')}</div>`;
+  try {
+    const data = await apiFetch('/api/posts');
+    const posts = data.posts || [];
+
+    if (posts.length === 0) {
+      postsList.innerHTML = `<div class="empty-state">${t('emptyPosts')}</div>`;
+      return;
+    }
+
+    postsList.innerHTML = '';
+    for (const post of posts) {
+      const card = document.createElement('article');
+      card.className = 'post-item';
+
+      const thumb = document.createElement('div');
+      thumb.className = 'post-thumb';
+      if (post.mediaUrl && post.mediaType === 'video') {
+        thumb.innerHTML = `<span>&#127909; ${t('badgeVideo')}</span>`;
+      } else if (post.mediaUrl) {
+        const img = document.createElement('img');
+        img.src = post.mediaUrl;
+        img.alt = 'Post media';
+        thumb.appendChild(img);
+      } else {
+        thumb.textContent = t('noImage');
+      }
+
+      const content = document.createElement('div');
+      const metaTop = document.createElement('div');
+      metaTop.className = 'post-meta-top';
+
+      const st = getStatusInfo(post.status);
+      const badge = document.createElement('span');
+      badge.className = `status-badge ${st.cls}`;
+      badge.textContent = st.text;
+      metaTop.appendChild(badge);
+
+      if (post.platforms?.length) {
+        const plat = document.createElement('span');
+        plat.className = 'post-platforms';
+        plat.textContent = formatPlatformNames(post.platforms);
+        metaTop.appendChild(plat);
+      }
+
+      const dateEl = document.createElement('span');
+      dateEl.className = 'post-date';
+      dateEl.textContent =
+        post.status === 'scheduled' && post.scheduledFor
+          ? `${t('scheduledForPrefix')}${formatZurichDate(post.scheduledFor)}`
+          : formatZurichDate(post.createdAt);
+      metaTop.appendChild(dateEl);
+
+      const excerpt = document.createElement('div');
+      excerpt.className = 'post-caption-excerpt';
+      excerpt.textContent = post.caption;
+
+      content.appendChild(metaTop);
+      content.appendChild(excerpt);
+
+      if (post.errorMessage) {
+        const errNote = document.createElement('div');
+        errNote.className = 'post-error-note';
+        errNote.textContent = post.errorMessage;
+        content.appendChild(errNote);
+      }
+
+      const actions = document.createElement('div');
+      actions.className = 'post-actions';
+
+      if (post.status === 'failed' || post.status === 'partial') {
+        const retryBtn = document.createElement('button');
+        retryBtn.type = 'button';
+        retryBtn.className = 'btn btn-secondary';
+        retryBtn.textContent = t('retryBtn');
+        retryBtn.addEventListener('click', async () => {
+          retryBtn.disabled = true;
+          retryBtn.textContent = t('retryingBtn');
+          try {
+            await apiFetch(`/api/posts/${encodeURIComponent(post.id)}/retry`, {
+              method: 'POST',
+            });
+            showBanner(t('okRetried'), 'success');
+            loadPosts();
+          } catch (err) {
+            showBanner(err.message, 'error');
+            retryBtn.disabled = false;
+            retryBtn.textContent = t('retryBtn');
+          }
+        });
+        actions.appendChild(retryBtn);
+      }
+
+      const delBtn = document.createElement('button');
+      delBtn.type = 'button';
+      delBtn.className = 'btn btn-ghost';
+      delBtn.textContent = t('deleteBtn');
+      delBtn.addEventListener('click', async () => {
+        if (!confirm(t('confirmDelete'))) return;
+        delBtn.disabled = true;
+        try {
+          await apiFetch(`/api/posts/${encodeURIComponent(post.id)}`, {
+            method: 'DELETE',
+          });
+          showBanner(t('okDeleted'), 'success');
+          loadPosts();
+        } catch (err) {
+          showBanner(err.message, 'error');
+          delBtn.disabled = false;
+        }
+      });
+      actions.appendChild(delBtn);
+
+      card.appendChild(thumb);
+      card.appendChild(content);
+      card.appendChild(actions);
+      postsList.appendChild(card);
+    }
+  } catch (err) {
+    postsList.innerHTML = `<div class="empty-state">${err.message}</div>`;
+  }
+}
+
+refreshPostsBtn.addEventListener('click', loadPosts);
+
+// ---------------------------------------------------------------------------
+// Tab 3: Einstellungen & Status
+// ---------------------------------------------------------------------------
+function setPill(el, connected, labelConnected, labelDisconnected) {
+  el.className = `pill-dot ${connected ? 'connected' : 'disconnected'}`;
+  el.textContent = connected ? labelConnected : labelDisconnected;
+}
+
+function renderStatus(data) {
+  state.lastStatusData = data;
+
+  // Zernio Social Accounts
+  const zernioPill = document.getElementById('zernioStatusPill');
+  const zernioDetail = document.getElementById('zernioStatusDetail');
+  const zernioList = document.getElementById('zernioAccountsList');
+  zernioList.innerHTML = '';
+
+  const accounts = data.zernio?.accounts || [];
+  if (!data.zernio?.configured) {
+    setPill(zernioPill, false, t('pillConnected'), t('pillNotConfigured'));
+    zernioDetail.textContent = t('zernioNotConfigured');
+  } else if (data.zernio?.error) {
+    setPill(zernioPill, false, t('pillConnected'), t('pillConnError'));
+    zernioDetail.textContent = data.zernio.error;
+  } else if (accounts.length === 0) {
+    setPill(zernioPill, false, t('pillConnected'), t('pillNoAccount'));
+    zernioDetail.textContent = t('zernioNoAccounts');
+  } else {
+    setPill(zernioPill, true, t('pillConnected'));
+    zernioDetail.textContent = t('zernioConnected');
+    for (const acc of accounts) {
+      const li = document.createElement('li');
+      const label =
+        acc.platform === 'instagram'
+          ? 'Instagram'
+          : acc.platform === 'facebook'
+            ? 'Facebook'
+            : acc.platform;
+      const strong = document.createElement('strong');
+      strong.textContent = label;
+      const span = document.createElement('span');
+      span.textContent = acc.displayName || acc.username || t('activeLabel');
+      li.appendChild(strong);
+      li.appendChild(span);
+      zernioList.appendChild(li);
+    }
+  }
+
+  // Canva Pro
+  const canvaPill = document.getElementById('canvaStatusPill');
+  const canvaDetail = document.getElementById('canvaStatusDetail');
+  if (data.canva?.connected) {
+    setPill(canvaPill, true, t('pillConnected'));
+    canvaDetail.textContent = t('canvaConnectedDetail').replace(
+      '{id}',
+      data.canva.brandTemplateId || ''
+    );
+    canvaConnectBtn.style.display = 'none';
+    canvaDisconnectBtn.style.display = 'inline-flex';
+  } else {
+    setPill(canvaPill, false, t('pillConnected'), t('pillDisconnected'));
+    canvaDetail.textContent = data.canva?.configured
+      ? t('canvaReadyToConnect')
+      : t('canvaMissingSecret');
+    canvaConnectBtn.style.display = 'inline-flex';
+    canvaDisconnectBtn.style.display = 'none';
+  }
+
+  // OpenAI
+  const openaiPill = document.getElementById('openaiStatusPill');
+  const openaiDetail = document.getElementById('openaiStatusDetail');
+  if (data.openai?.configured) {
+    setPill(openaiPill, true, t('pillReady'));
+    openaiDetail.textContent = t('openaiActive');
+  } else {
+    setPill(openaiPill, false, t('pillReady'), t('pillNotSetup'));
+    openaiDetail.textContent = t('openaiMissing');
+  }
+
+  // Storage (Google Sheets)
+  const storagePill = document.getElementById('storageStatusPill');
+  const storageDetail = document.getElementById('storageStatusDetail');
+  if (data.storage?.mode === 'sheets' && data.storage?.connected) {
+    setPill(storagePill, true, t('pillConnected'));
+    storageDetail.textContent = t('storageSheetsOk');
+  } else if (data.storage?.mode === 'local') {
+    setPill(storagePill, false, t('pillConnected'), t('pillLocalDev'));
+    storageDetail.textContent = t('storageLocalDetail');
+  } else {
+    setPill(storagePill, false, t('pillConnected'), t('pillError'));
+    storageDetail.textContent = data.storage?.detail || '';
+  }
+}
+
+async function loadStatus() {
+  try {
+    const data = await apiFetch('/api/status');
+    renderStatus(data);
+  } catch (err) {
+    showBanner(err.message, 'error');
+  }
+}
+
+refreshStatusBtn.addEventListener('click', loadStatus);
+
+canvaDisconnectBtn.addEventListener('click', async () => {
+  if (!confirm(t('confirmCanvaDisconnect'))) return;
+  try {
+    await apiFetch('/api/canva/disconnect', { method: 'POST' });
+    showBanner(t('okCanvaDisconnected'), 'info');
+    loadStatus();
+  } catch (err) {
+    showBanner(err.message, 'error');
+  }
+});
+
+logoutBtn.addEventListener('click', async () => {
+  await fetch('/api/logout', { method: 'POST' });
+  window.location.href = '/login';
+});
+
+// ---------------------------------------------------------------------------
+// Initial Load & Query Param Handling (e.g. Canva OAuth Callback redirect)
+// ---------------------------------------------------------------------------
+(function init() {
+  applyLanguage(state.lang);
+
+  const params = new URLSearchParams(window.location.search);
+  const requestedTab = params.get('tab');
+  const canvaConnected = params.get('canva_connected');
+  const canvaError = params.get('canva_error');
+
+  if (requestedTab && ['erstellen', 'verlauf', 'einstellungen'].includes(requestedTab)) {
+    switchTab(requestedTab);
+  }
+
+  if (canvaConnected === '1') {
+    showBanner(t('okCanvaConnected'), 'success');
+  } else if (canvaError) {
+    showBanner(canvaError, 'error');
+  }
+
+  if (requestedTab || canvaConnected || canvaError) {
+    window.history.replaceState({}, '', '/');
+  }
+
+  updatePhoneCaptionPreview();
+})();

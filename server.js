@@ -1,0 +1,531 @@
+import express from 'express';
+import path from 'path';
+import { fileURLToPath } from 'url';
+import multer from 'multer';
+
+import { config, logStartupDiagnostics } from './src/config.js';
+import { startSelfPing } from './src/keepalive.js';
+import {
+  requireAuth,
+  isAuthenticated,
+  handleLogin,
+  handleLogout,
+  parseCookies,
+  signData,
+  verifySignedData,
+  formatCookie,
+} from './src/auth.js';
+import {
+  getStorageStatus,
+  listPosts,
+  getPostById,
+  findPostByZernioId,
+  createPost,
+  updatePost,
+  deletePost,
+} from './src/store.js';
+import { generateCaption } from './src/openai.js';
+import {
+  createPresignedUpload,
+  getAccounts,
+  createPostOnZernio,
+  deletePostOnZernio,
+  verifyWebhookSignature,
+  isDuplicateWebhookEvent,
+  markWebhookEventProcessed,
+  sendFailureAlertEmail,
+} from './src/zernio.js';
+import {
+  isCanvaConfigured,
+  createPkcePair,
+  buildAuthorizeUrl,
+  exchangeAuthorizationCode,
+  getCanvaStatus,
+  disconnectCanva,
+  generateCanvaDesign,
+  getCachedExportPreview,
+} from './src/canva.js';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const PUBLIC_DIR = path.join(__dirname, 'public');
+
+const CANVA_OAUTH_COOKIE = 'alpha_canva_oauth';
+
+const upload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 20 * 1024 * 1024 }, // 20 MB max for Canva image asset upload
+});
+
+const app = express();
+app.set('trust proxy', 1);
+
+// ---------------------------------------------------------------------------
+// 1. Health Check (public)
+// ---------------------------------------------------------------------------
+app.get('/health', (req, res) => {
+  res.status(200).json({
+    ok: true,
+    timestamp: new Date().toISOString(),
+  });
+});
+
+// ---------------------------------------------------------------------------
+// 2. Zernio Webhook (MUST be mounted before express.json() for raw HMAC check)
+// ---------------------------------------------------------------------------
+app.post('/webhooks/zernio', express.raw({ type: 'application/json' }), async (req, res) => {
+  const signature = req.headers['x-zernio-signature'];
+  const eventId = req.headers['x-zernio-event-id'];
+  const eventHeader = req.headers['x-zernio-event'];
+
+  if (!verifyWebhookSignature(req.body, signature)) {
+    return res.status(401).json({ error: 'Ungültige Webhook-Signatur.' });
+  }
+
+  if (eventId && isDuplicateWebhookEvent(String(eventId))) {
+    return res.status(200).json({ received: true, duplicate: true });
+  }
+
+  let payload = {};
+  try {
+    payload = JSON.parse(req.body.toString('utf8') || '{}');
+  } catch {
+    return res.status(400).json({ error: 'Ungültiges JSON.' });
+  }
+
+  if (eventId) {
+    markWebhookEventProcessed(String(eventId));
+  }
+
+  // Acknowledge within 5 seconds immediately, then process store update
+  res.status(200).json({ received: true });
+
+  const eventType = String(eventHeader || payload.event || payload.type || '').toLowerCase();
+  const postPayload = payload.post || payload.data?.post || payload.data || {};
+  const zernioPostId = postPayload._id || postPayload.id || payload.postId || '';
+
+  if (!zernioPostId) return;
+
+  let newStatus = null;
+  if (eventType === 'post.published') newStatus = 'published';
+  else if (eventType === 'post.partial') newStatus = 'partial';
+  else if (eventType === 'post.failed') newStatus = 'failed';
+
+  if (!newStatus) return;
+
+  try {
+    const existing = await findPostByZernioId(String(zernioPostId));
+    if (!existing) return;
+
+    const errorMessage =
+      newStatus === 'published'
+        ? ''
+        : postPayload.error ||
+          postPayload.errorMessage ||
+          payload.error ||
+          (newStatus === 'partial'
+            ? 'Beitrag wurde nur auf einem Teil der Plattformen veröffentlicht.'
+            : 'Veröffentlichung fehlgeschlagen.');
+
+    const updated = await updatePost(existing.id, {
+      status: newStatus,
+      errorMessage: typeof errorMessage === 'string' ? errorMessage : JSON.stringify(errorMessage),
+    });
+
+    if (newStatus === 'failed' || newStatus === 'partial') {
+      await sendFailureAlertEmail({
+        post: updated || existing,
+        errorMessage,
+      });
+    }
+  } catch (err) {
+    console.error('Fehler beim Verarbeiten des Zernio-Webhooks:', err.message);
+  }
+});
+
+// ---------------------------------------------------------------------------
+// 3. Body Parsers & Public Auth Routes
+// ---------------------------------------------------------------------------
+app.use(express.json({ limit: '2mb' }));
+app.use(express.urlencoded({ extended: false }));
+
+app.get('/styles.css', (req, res) => {
+  res.sendFile(path.join(PUBLIC_DIR, 'styles.css'));
+});
+
+app.get('/login', (req, res) => {
+  if (isAuthenticated(req)) {
+    return res.redirect('/');
+  }
+  return res.sendFile(path.join(PUBLIC_DIR, 'login.html'));
+});
+
+app.post('/api/login', handleLogin);
+app.post('/api/logout', handleLogout);
+
+// ---------------------------------------------------------------------------
+// 4. Protected UI & Static Assets
+// ---------------------------------------------------------------------------
+app.use(requireAuth);
+
+app.get('/', (req, res) => {
+  res.sendFile(path.join(PUBLIC_DIR, 'index.html'));
+});
+
+app.use(express.static(PUBLIC_DIR, { index: false }));
+
+// ---------------------------------------------------------------------------
+// 5. Protected API Routes
+// ---------------------------------------------------------------------------
+
+// Dashboard Status (for Einstellungen tab)
+app.get('/api/status', async (req, res) => {
+  try {
+    const [zernio, canva, storage] = await Promise.all([
+      getAccounts(),
+      getCanvaStatus(),
+      getStorageStatus(),
+    ]);
+
+    res.json({
+      timezone: config.timezone,
+      zernio,
+      canva,
+      openai: {
+        configured: Boolean(config.openai.apiKey),
+        model: config.openai.model,
+      },
+      storage,
+      alerts: {
+        configured: Boolean(config.alerts.resendApiKey && config.alerts.emailTo),
+      },
+    });
+  } catch (err) {
+    res.status(500).json({ error: `Status konnte nicht geladen werden: ${err.message}` });
+  }
+});
+
+// OpenAI Caption Generator
+app.post('/api/caption', async (req, res) => {
+  try {
+    const { treatment, note, mediaType } = req.body || {};
+    const result = await generateCaption({ treatment, note, mediaType });
+    res.json(result);
+  } catch (err) {
+    res.status(err.status || 400).json({
+      error: err.message || 'Text konnte nicht erstellt werden.',
+    });
+  }
+});
+
+// Zernio Presigned Upload URL
+app.post('/api/media/presign', async (req, res) => {
+  try {
+    const { filename, contentType, size } = req.body || {};
+    if (!filename || !contentType) {
+      return res.status(400).json({ error: 'Dateiname und Dateityp sind erforderlich.' });
+    }
+    const result = await createPresignedUpload({ filename, contentType, size });
+    res.json(result);
+  } catch (err) {
+    res.status(err.status || 500).json({
+      error: err.message || 'Upload-Vorbereitung fehlgeschlagen.',
+    });
+  }
+});
+
+// Zernio Connected Accounts
+app.get('/api/accounts', async (req, res) => {
+  try {
+    const result = await getAccounts();
+    res.json(result);
+  } catch (err) {
+    res.status(500).json({ error: err.message || 'Konten konnten nicht geladen werden.' });
+  }
+});
+
+// List Posts (Geplant & Verlauf)
+app.get('/api/posts', async (req, res) => {
+  try {
+    const posts = await listPosts();
+    res.json({ posts });
+  } catch (err) {
+    res.status(500).json({
+      error: `Beiträge konnten nicht geladen werden: ${err.message}`,
+    });
+  }
+});
+
+// Create / Publish / Schedule Post
+app.post('/api/posts', async (req, res) => {
+  const {
+    caption = '',
+    mediaUrl = '',
+    mediaType = 'image',
+    platforms = [],
+    mode = 'now',
+    scheduledFor = '',
+    canvaDesignId = '',
+  } = req.body || {};
+
+  const trimmedCaption = String(caption).trim();
+  if (!trimmedCaption) {
+    return res.status(400).json({ error: 'Bitte geben Sie einen Beitragstext ein.' });
+  }
+  if (!mediaUrl) {
+    return res.status(400).json({ error: 'Bitte laden Sie zuerst ein Foto oder Video hoch.' });
+  }
+  if (!Array.isArray(platforms) || platforms.length === 0) {
+    return res.status(400).json({ error: 'Bitte wählen Sie Instagram und/oder Facebook aus.' });
+  }
+
+  const publishNow = mode !== 'schedule';
+  if (!publishNow && !scheduledFor) {
+    return res.status(400).json({ error: 'Bitte wählen Sie Datum und Uhrzeit für die Planung aus.' });
+  }
+
+  try {
+    const zernioRes = await createPostOnZernio({
+      caption: trimmedCaption,
+      mediaUrl,
+      mediaType,
+      platforms,
+      scheduledFor: publishNow ? '' : scheduledFor,
+      publishNow,
+    });
+
+    const mappedStatus =
+      zernioRes.status === 'published'
+        ? 'published'
+        : zernioRes.status === 'partial'
+          ? 'partial'
+          : zernioRes.status === 'failed'
+            ? 'failed'
+            : publishNow
+              ? 'published'
+              : 'scheduled';
+
+    const saved = await createPost({
+      zernioPostId: zernioRes.zernioPostId,
+      status: mappedStatus,
+      caption: trimmedCaption,
+      mediaUrl,
+      mediaType,
+      platforms,
+      scheduledFor: publishNow ? '' : scheduledFor,
+      canvaDesignId,
+    });
+
+    return res.status(201).json({ post: saved });
+  } catch (err) {
+    // Save failed attempt to history (except 409 duplicate-prevention warning so user can tweak text)
+    if (err.status !== 409) {
+      try {
+        await createPost({
+          status: 'failed',
+          caption: trimmedCaption,
+          mediaUrl,
+          mediaType,
+          platforms,
+          scheduledFor: publishNow ? '' : scheduledFor,
+          errorMessage: err.message,
+          canvaDesignId,
+        });
+      } catch (storeErr) {
+        console.error('Fehler beim Speichern des fehlgeschlagenen Beitrags:', storeErr.message);
+      }
+    }
+
+    return res.status(err.status || 500).json({
+      error: err.message || 'Beitrag konnte nicht gesendet werden.',
+    });
+  }
+});
+
+// Retry Failed Post
+app.post('/api/posts/:id/retry', async (req, res) => {
+  try {
+    const existing = await getPostById(req.params.id);
+    if (!existing) {
+      return res.status(404).json({ error: 'Beitrag nicht gefunden.' });
+    }
+
+    const publishNow = !existing.scheduledFor || new Date(existing.scheduledFor) <= new Date();
+    const zernioRes = await createPostOnZernio({
+      caption: existing.caption,
+      mediaUrl: existing.mediaUrl,
+      mediaType: existing.mediaType,
+      platforms: existing.platforms,
+      scheduledFor: publishNow ? '' : existing.scheduledFor,
+      publishNow,
+    });
+
+    const mappedStatus =
+      zernioRes.status === 'published'
+        ? 'published'
+        : publishNow
+          ? 'published'
+          : 'scheduled';
+
+    const updated = await updatePost(existing.id, {
+      zernioPostId: zernioRes.zernioPostId,
+      status: mappedStatus,
+      errorMessage: '',
+      scheduledFor: publishNow ? '' : existing.scheduledFor,
+    });
+
+    return res.json({ post: updated });
+  } catch (err) {
+    return res.status(err.status || 500).json({
+      error: err.message || 'Erneuter Versuch fehlgeschlagen.',
+    });
+  }
+});
+
+// Delete Post
+app.delete('/api/posts/:id', async (req, res) => {
+  try {
+    const existing = await getPostById(req.params.id);
+    if (!existing) {
+      return res.status(404).json({ error: 'Beitrag nicht gefunden.' });
+    }
+
+    if (existing.zernioPostId && existing.status === 'scheduled') {
+      await deletePostOnZernio(existing.zernioPostId);
+    }
+
+    await deletePost(existing.id);
+    res.json({ ok: true });
+  } catch (err) {
+    res.status(err.status || 500).json({
+      error: err.message || 'Beitrag konnte nicht gelöscht werden.',
+    });
+  }
+});
+
+// ---------------------------------------------------------------------------
+// 6. Canva Connect OAuth 2.0 + PKCE & Template Autofill Routes
+// ---------------------------------------------------------------------------
+app.get('/api/canva/auth', (req, res) => {
+  if (!isCanvaConfigured()) {
+    const msg = encodeURIComponent(
+      'Canva Client-Secret fehlt auf dem Server (CANVA_CLIENT_SECRET).'
+    );
+    return res.redirect(`/?tab=einstellungen&canva_error=${msg}`);
+  }
+
+  const { codeVerifier, codeChallenge, state } = createPkcePair();
+  const signed = signData({
+    state,
+    codeVerifier,
+    exp: Date.now() + 10 * 60 * 1000,
+  });
+
+  res.setHeader(
+    'Set-Cookie',
+    formatCookie(CANVA_OAUTH_COOKIE, signed, {
+      maxAgeSeconds: 600,
+      req,
+    })
+  );
+
+  const authUrl = buildAuthorizeUrl({ codeChallenge, state });
+  return res.redirect(authUrl);
+});
+
+app.get('/api/canva/callback', async (req, res) => {
+  const clearCookie = formatCookie(CANVA_OAUTH_COOKIE, '', { maxAgeSeconds: 0, req });
+  res.setHeader('Set-Cookie', clearCookie);
+
+  const { code, state, error, error_description: errorDesc } = req.query;
+
+  if (error) {
+    const msg = encodeURIComponent(
+      error === 'access_denied'
+        ? 'Canva-Verbindung wurde abgebrochen.'
+        : `Canva-Fehler: ${errorDesc || error}`
+    );
+    return res.redirect(`/?tab=einstellungen&canva_error=${msg}`);
+  }
+
+  const cookies = parseCookies(req);
+  const stored = verifySignedData(cookies[CANVA_OAUTH_COOKIE]);
+
+  if (!stored || !state || stored.state !== state || !code) {
+    const msg = encodeURIComponent(
+      'Canva-Anmeldung abgelaufen oder ungültig. Bitte versuchen Sie es erneut.'
+    );
+    return res.redirect(`/?tab=einstellungen&canva_error=${msg}`);
+  }
+
+  try {
+    await exchangeAuthorizationCode({
+      code: String(code),
+      codeVerifier: stored.codeVerifier,
+    });
+    return res.redirect('/?tab=einstellungen&canva_connected=1');
+  } catch (err) {
+    const msg = encodeURIComponent(err.message || 'Canva-Verbindung fehlgeschlagen.');
+    return res.redirect(`/?tab=einstellungen&canva_error=${msg}`);
+  }
+});
+
+app.post('/api/canva/disconnect', async (req, res) => {
+  try {
+    await disconnectCanva();
+    res.json({ ok: true });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post('/api/canva/generate', upload.single('file'), async (req, res) => {
+  try {
+    const title = req.body?.title || '';
+    const subtitle = req.body?.subtitle || '';
+    const imageUrl = req.body?.imageUrl || '';
+
+    const result = await generateCanvaDesign({
+      imageBuffer: req.file?.buffer || null,
+      filename: req.file?.originalname || 'alpha-kosmetik.jpg',
+      imageUrl,
+      title,
+      subtitle,
+    });
+
+    res.json(result);
+  } catch (err) {
+    res.status(err.status || 500).json({
+      error: err.message || 'Canva-Vorlage konnte nicht erstellt werden.',
+      code: err.code || undefined,
+    });
+  }
+});
+
+app.get('/api/canva/preview/:designId', (req, res) => {
+  const item = getCachedExportPreview(req.params.designId);
+  if (!item) {
+    return res.status(404).json({ error: 'Canva-Vorschau abgelaufen. Bitte neu erstellen.' });
+  }
+  res.setHeader('Content-Type', item.contentType || 'image/png');
+  res.setHeader('Cache-Control', 'private, max-age=1800');
+  return res.send(item.buffer);
+});
+
+// Error handler for Multer / unexpected errors
+app.use((err, req, res, next) => {
+  if (err instanceof multer.MulterError) {
+    return res.status(400).json({
+      error: 'Die Bilddatei ist zu gross (maximal 20 MB für Canva-Vorlagen).',
+    });
+  }
+  console.error('Unerwarteter Serverfehler:', err);
+  return res.status(500).json({
+    error: 'Ein unerwarteter Fehler ist aufgetreten. Bitte versuchen Sie es erneut.',
+  });
+});
+
+app.listen(config.port, () => {
+  logStartupDiagnostics();
+  startSelfPing();
+});

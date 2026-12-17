@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Alpha Kosmetik · Social Media Studio</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Inter:wght@400;500;600;700&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a href="/" class="brand">
+        <span class="brand-monogram">A</span>
+        <div class="brand-text">
+          <h1>Alpha Kosmetik</h1>
+          <span>alpha-kosmetik.ch · Social Media Studio</span>
+        </div>
+      </a>
+
+      <div class="topbar-controls">
+        <nav class="nav-tabs" aria-label="Hauptnavigation">
+          <button type="button" class="nav-tab active" data-tab="erstellen" data-i18n="navCreate">Beitrag erstellen</button>
+          <button type="button" class="nav-tab" data-tab="verlauf" data-i18n="navHistory">Geplant &amp; Verlauf</button>
+          <button type="button" class="nav-tab" data-tab="einstellungen" data-i18n="navSettings">Einstellungen</button>
+        </nav>
+
+        <div class="lang-switch" role="group" aria-label="Sprache / Language">
+          <button type="button" class="lang-btn active" data-lang="de">DE</button>
+          <button type="button" class="lang-btn" data-lang="en">EN</button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <div id="globalBanner" class="banner" role="status">
+      <span id="globalBannerText"></span>
+      <button type="button" id="globalBannerClose" class="banner-close" aria-label="Schliessen">&times;</button>
+    </div>
+
+    <!-- ================================================================ -->
+    <!-- TAB 1: BEITRAG ERSTELLEN                                         -->
+    <!-- ================================================================ -->
+    <section id="tab-erstellen" class="tab-panel active">
+      <div class="composer-grid">
+        <div class="steps-column">
+          <!-- SCHRITT 1: FOTO ODER VIDEO -->
+          <div class="card">
+            <div class="step-header">
+              <span class="step-badge">1</span>
+              <div>
+                <h2 class="step-title" data-i18n="step1Title">Foto oder Video</h2>
+                <p class="step-subtitle" data-i18n="step1Subtitle">Laden Sie ein Foto oder CapCut-Video hoch – oder gestalten Sie eine Canva-Vorlage.</p>
+              </div>
+            </div>
+
+            <input
+              id="mediaFileInput"
+              type="file"
+              accept="image/*,video/*"
+              hidden
+            />
+
+            <div id="dropzone" class="dropzone" tabindex="0" role="button" aria-label="Foto oder Video auswählen">
+              <div class="dropzone-icon">&#128247;</div>
+              <div class="dropzone-title" data-i18n="dropzoneTitle">Foto oder Video hier ablegen oder klicken</div>
+              <div class="dropzone-hint" data-i18n="dropzoneHint">Unterstützt JPG, PNG sowie MP4 / MOV (auch direkt aus CapCut)</div>
+            </div>
+
+            <div id="uploadProgress" class="upload-progress">
+              <div class="progress-bar-track">
+                <div id="progressBarFill" class="progress-bar-fill"></div>
+              </div>
+              <div class="progress-label">
+                <span id="progressStatusText">Wird vorbereitet…</span>
+                <span id="progressPercentText">0%</span>
+              </div>
+            </div>
+
+            <div id="mediaSelectedBar" class="media-selected-bar">
+              <div class="media-selected-info">
+                <span id="mediaTypeBadge">&#10004;</span>
+                <span id="mediaSelectedName" class="media-selected-name"></span>
+              </div>
+              <button type="button" id="clearMediaBtn" class="btn btn-ghost" data-i18n="removeBtn">Entfernen</button>
+            </div>
+
+            <div class="canva-divider"><span data-i18n="orDivider">oder</span></div>
+
+            <button type="button" id="toggleCanvaBtn" class="btn btn-secondary btn-full" data-i18n="canvaToggleShow">
+              Mit Canva-Vorlage gestalten
+            </button>
+
+            <div id="canvaPanel" class="canva-panel">
+              <div class="field">
+                <label class="field-label" for="canvaPhotoInput" data-i18n="canvaPhotoLabel">Foto für die Vorlage (optional, falls oben noch kein Foto gewählt wurde)</label>
+                <input id="canvaPhotoInput" type="file" accept="image/*" class="input" />
+              </div>
+              <div class="field">
+                <label class="field-label" for="canvaTitleInput" data-i18n="canvaTitleLabel">Titel auf dem Bild</label>
+                <input
+                  id="canvaTitleInput"
+                  type="text"
+                  class="input"
+                  maxlength="80"
+                  placeholder="z. B. PowerShape 3MAX+"
+                  data-i18n-placeholder="canvaTitlePlaceholder"
+                />
+              </div>
+              <div class="field">
+                <label class="field-label" for="canvaSubtitleInput" data-i18n="canvaSubtitleLabel">Untertitel auf dem Bild</label>
+                <input
+                  id="canvaSubtitleInput"
+                  type="text"
+                  class="input"
+                  maxlength="120"
+                  placeholder="z. B. Straffe Haut &amp; weniger Cellulite"
+                  data-i18n-placeholder="canvaSubtitlePlaceholder"
+                />
+              </div>
+              <button type="button" id="generateCanvaBtn" class="btn btn-primary btn-full" data-i18n="canvaGenerateBtn">
+                Canva-Bild jetzt erstellen
+              </button>
+
+              <div id="canvaResultPreview" class="canva-result-preview">
+                <p class="step-subtitle" style="margin-bottom: 10px;" data-i18n="canvaPreviewCaption">Ihre fertige Canva-Vorlage:</p>
+                <img id="canvaPreviewImg" src="" alt="Canva Design Vorschau" />
+              </div>
+            </div>
+          </div>
+
+          <!-- SCHRITT 2: TEXT & HASHTAGS -->
+          <div class="card">
+            <div class="step-header">
+              <span class="step-badge">2</span>
+              <div>
+                <h2 class="step-title" data-i18n="step2Title">Text &amp; Hashtags</h2>
+                <p class="step-subtitle" data-i18n="step2Subtitle">Wählen Sie eine Behandlung für einen passenden Text im stilvollen «Sie»-Ton.</p>
+              </div>
+            </div>
+
+            <div class="chips-wrap" id="treatmentChips">
+              <button type="button" class="chip-btn" data-treatment="PowerShape 3MAX+">PowerShape 3MAX+</button>
+              <button type="button" class="chip-btn" data-treatment="Cryolipolyse">Cryolipolyse</button>
+              <button type="button" class="chip-btn" data-treatment="Abnehmen im Liegen">Abnehmen im Liegen</button>
+              <button type="button" class="chip-btn" data-treatment="Waxing Bikini">Waxing Bikini</button>
+              <button type="button" class="chip-btn" data-treatment="Hydro-Sauerstoff">Hydro-Sauerstoff</button>
+              <button type="button" class="chip-btn" data-treatment="Fett & Cellulite">Fett &amp; Cellulite</button>
+              <button type="button" class="chip-btn" data-treatment="Brazilianische Pediküre">Brazilianische Pediküre</button>
+            </div>
+
+            <div class="field">
+              <label class="field-label" for="noteInput" data-i18n="noteLabel">Kurze Notiz (optional)</label>
+              <input
+                id="noteInput"
+                type="text"
+                class="input"
+                placeholder="z. B. freie Termine diese Woche oder Frühlingsstimmung"
+                data-i18n-placeholder="notePlaceholder"
+              />
+            </div>
+
+            <div class="field">
+              <button type="button" id="generateCaptionBtn" class="btn btn-primary btn-full" data-i18n="generateCaptionBtn">
+                Text mit KI erstellen
+              </button>
+            </div>
+
+            <div class="field" style="margin-top: 16px;">
+              <label class="field-label" for="captionInput" data-i18n="captionLabel">Ihr Beitragstext (jederzeit anpassbar)</label>
+              <textarea
+                id="captionInput"
+                class="textarea"
+                placeholder="Hier erscheint Ihr fertiger Beitragstext inklusive Hashtags…"
+                data-i18n-placeholder="captionPlaceholder"
+              ></textarea>
+              <div class="char-counter">
+                <span data-i18n="charHint">Empfohlen für Instagram: bis 2'200 Zeichen</span>
+                <span id="charCount">0 / 2'200</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- SCHRITT 3: VERÖFFENTLICHEN -->
+          <div class="card">
+            <div class="step-header">
+              <span class="step-badge">3</span>
+              <div>
+                <h2 class="step-title" data-i18n="step3Title">Veröffentlichen</h2>
+                <p class="step-subtitle" data-i18n="step3Subtitle">Wählen Sie die Kanäle und ob der Beitrag sofort oder geplant erscheinen soll.</p>
+              </div>
+            </div>
+
+            <div class="platform-checks">
+              <label class="check-card checked" id="igCheckCard">
+                <input type="checkbox" id="platformInstagram" value="instagram" checked />
+                <span>Instagram</span>
+              </label>
+              <label class="check-card checked" id="fbCheckCard">
+                <input type="checkbox" id="platformFacebook" value="facebook" checked />
+                <span>Facebook</span>
+              </label>
+            </div>
+
+            <div class="mode-toggle" role="group" aria-label="Veröffentlichungszeitpunkt">
+              <button type="button" class="mode-btn active" id="modeNowBtn" data-mode="now" data-i18n="modeNow">
+                Jetzt posten
+              </button>
+              <button type="button" class="mode-btn" id="modeScheduleBtn" data-mode="schedule" data-i18n="modeSchedule">
+                Später planen
+              </button>
+            </div>
+
+            <div id="scheduleFields" class="schedule-fields">
+              <div>
+                <label class="field-label" for="scheduleDateInput" data-i18n="dateLabel">Datum</label>
+                <input id="scheduleDateInput" type="date" class="input" />
+              </div>
+              <div>
+                <label class="field-label" for="scheduleTimeInput" data-i18n="timeLabel">Uhrzeit</label>
+                <input id="scheduleTimeInput" type="time" class="input" />
+              </div>
+              <div class="schedule-tz-note" data-i18n="timezoneNote">Zeitzone: Schweiz (Europe/Zurich)</div>
+            </div>
+
+            <button type="button" id="submitPostBtn" class="btn btn-primary btn-full btn-lg">
+              Jetzt veröffentlichen
+            </button>
+          </div>
+        </div>
+
+        <!-- LIVE VORSCHAU RECHTS -->
+        <aside class="preview-column">
+          <div class="preview-label" data-i18n="previewLabel">Live-Vorschau</div>
+          <div class="phone-frame">
+            <div class="phone-screen">
+              <div class="ig-header">
+                <div class="ig-user">
+                  <div class="ig-avatar">A</div>
+                  <div>
+                    <div class="ig-username">alpha.kosmetik</div>
+                    <div class="ig-location" data-i18n="igLocation">Schweiz · alpha-kosmetik.ch</div>
+                  </div>
+                </div>
+                <span aria-hidden="true">&#8943;</span>
+              </div>
+
+              <div class="ig-media-box" id="phoneMediaBox">
+                <div class="ig-media-placeholder" data-i18n="phoneMediaPlaceholder">
+                  Ihr Foto oder Video erscheint hier in der Vorschau.
+                </div>
+              </div>
+
+              <div class="ig-actions" aria-hidden="true">
+                <div class="ig-actions-left">
+                  <span>&#9825;</span>
+                  <span>&#128172;</span>
+                  <span>&#10148;</span>
+                </div>
+                <span>&#9734;</span>
+              </div>
+
+              <div class="ig-caption-box" id="phoneCaptionBox">
+                <span class="ig-caption-placeholder" data-i18n="phoneCaptionPlaceholder">Ihr Beitragstext erscheint hier, sobald Sie Text schreiben oder erstellen lassen…</span>
+              </div>
+            </div>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- ================================================================ -->
+    <!-- TAB 2: GEPLANT & VERLAUF                                         -->
+    <!-- ================================================================ -->
+    <section id="tab-verlauf" class="tab-panel">
+      <div class="section-head">
+        <h2 data-i18n="historyHeading">Geplant &amp; Verlauf</h2>
+        <button type="button" id="refreshPostsBtn" class="btn btn-secondary" data-i18n="refreshBtn">
+          Aktualisieren
+        </button>
+      </div>
+      <div id="postsList" class="posts-list"></div>
+    </section>
+
+    <!-- ================================================================ -->
+    <!-- TAB 3: EINSTELLUNGEN                                             -->
+    <!-- ================================================================ -->
+    <section id="tab-einstellungen" class="tab-panel">
+      <div class="section-head">
+        <h2 data-i18n="settingsHeading">Einstellungen &amp; Verbindungen</h2>
+        <button type="button" id="refreshStatusBtn" class="btn btn-secondary" data-i18n="checkStatusBtn">
+          Status prüfen
+        </button>
+      </div>
+
+      <div class="settings-grid">
+        <!-- Social Media (Zernio) -->
+        <div class="status-card">
+          <div>
+            <div class="status-card-head">
+              <h3>Instagram &amp; Facebook</h3>
+              <span id="zernioStatusPill" class="pill-dot disconnected">Wird geprüft</span>
+            </div>
+            <p id="zernioStatusDetail" class="status-detail" style="margin-top: 10px;">
+              Verbundene Kanäle werden geladen…
+            </p>
+            <ul id="zernioAccountsList" class="account-list" style="margin-top: 12px;"></ul>
+          </div>
+        </div>
+
+        <!-- Canva Pro -->
+        <div class="status-card">
+          <div>
+            <div class="status-card-head">
+              <h3>Canva Pro</h3>
+              <span id="canvaStatusPill" class="pill-dot disconnected">Wird geprüft</span>
+            </div>
+            <p id="canvaStatusDetail" class="status-detail" style="margin-top: 10px;">
+              Status wird geladen…
+            </p>
+          </div>
+          <div id="canvaActions">
+            <a id="canvaConnectBtn" href="/api/canva/auth" class="btn btn-primary btn-full" data-i18n="canvaConnectBtn">
+              Mit Canva verbinden
+            </a>
+            <button id="canvaDisconnectBtn" type="button" class="btn btn-secondary btn-full" style="display: none;" data-i18n="canvaDisconnectBtn">
+              Canva-Verbindung trennen
+            </button>
+          </div>
+        </div>
+
+        <!-- KI-Text (OpenAI) -->
+        <div class="status-card">
+          <div>
+            <div class="status-card-head">
+              <h3 data-i18n="aiHeading">KI-Text</h3>
+              <span id="openaiStatusPill" class="pill-dot disconnected">Wird geprüft</span>
+            </div>
+            <p id="openaiStatusDetail" class="status-detail" style="margin-top: 10px;">
+              Status wird geladen…
+            </p>
+          </div>
+        </div>
+
+        <!-- Speicher (Google Sheets) -->
+        <div class="status-card">
+          <div>
+            <div class="status-card-head">
+              <h3 data-i18n="storageHeading">Speicher</h3>
+              <span id="storageStatusPill" class="pill-dot disconnected">Wird geprüft</span>
+            </div>
+            <p id="storageStatusDetail" class="status-detail" style="margin-top: 10px;">
+              Status wird geladen…
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <div class="logout-bar">
+        <button type="button" id="logoutBtn" class="btn btn-secondary" data-i18n="logoutBtn">
+          Abmelden
+        </button>
+      </div>
+    </section>
+  </main>
+
+  <script src="/app.js"></script>
+</body>
+</html>
