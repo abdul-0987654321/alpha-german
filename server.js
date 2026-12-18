@@ -277,6 +277,9 @@ app.get('/api/accounts', async (req, res) => {
   }
 });
 
+// Track whether any scheduled posts might need background Zernio sync
+let pendingScheduledHint = true;
+
 // List Posts (Geplant & Verlauf) with live Zernio status + platformLinks sync
 async function syncPendingPostsWithZernio(posts) {
   if (!config.zernio.apiKey) return posts;
@@ -294,6 +297,7 @@ async function syncPendingPostsWithZernio(posts) {
     })
     .slice(0, 12);
 
+  pendingScheduledHint = posts.some((p) => p.status === 'scheduled');
   if (toSync.length === 0) return posts;
 
   const updatesById = new Map();
@@ -339,7 +343,36 @@ async function syncPendingPostsWithZernio(posts) {
     })
   );
 
-  return posts.map((p) => updatesById.get(p.id) || p);
+  const resultPosts = posts.map((p) => updatesById.get(p.id) || p);
+  pendingScheduledHint = resultPosts.some((p) => p.status === 'scheduled');
+  return resultPosts;
+}
+
+function startScheduledPostWatcher() {
+  const intervalMs = 60 * 1000;
+  const timer = setInterval(async () => {
+    if (!config.zernio.apiKey || !pendingScheduledHint) return;
+    try {
+      const posts = await listPosts();
+      const nowMs = Date.now();
+      const hasDueOrMissingLinks = posts.some((p) => {
+        if (!p.zernioPostId) return false;
+        if (p.status === 'scheduled') {
+          return !p.scheduledFor || new Date(p.scheduledFor).getTime() <= nowMs + 15000;
+        }
+        return false;
+      });
+      pendingScheduledHint = posts.some((p) => p.status === 'scheduled');
+      if (hasDueOrMissingLinks) {
+        await syncPendingPostsWithZernio(posts);
+      }
+    } catch (err) {
+      console.warn('[Scheduled Watcher] Check skipped:', err.message);
+    }
+  }, intervalMs);
+  if (typeof timer.unref === 'function') {
+    timer.unref();
+  }
 }
 
 app.get('/api/posts', async (req, res) => {
@@ -415,10 +448,15 @@ app.post('/api/posts', async (req, res) => {
       canvaDesignId,
     });
 
-    sendAdminPostNotification({
-      post: saved,
-      eventKind: mappedStatus === 'scheduled' ? 'scheduled' : mappedStatus,
-    }).catch(() => {});
+    if (mappedStatus === 'scheduled') {
+      pendingScheduledHint = true;
+    } else {
+      // Send admin email only once the post actually publishes (or partially/fails)
+      sendAdminPostNotification({
+        post: saved,
+        eventKind: mappedStatus,
+      }).catch(() => {});
+    }
 
     return res.status(201).json({ post: saved });
   } catch (err) {
@@ -487,10 +525,14 @@ app.post('/api/posts/:id/retry', async (req, res) => {
       scheduledFor: publishNow ? '' : existing.scheduledFor,
     });
 
-    sendAdminPostNotification({
-      post: updated,
-      eventKind: mappedStatus === 'scheduled' ? 'scheduled' : mappedStatus,
-    }).catch(() => {});
+    if (mappedStatus === 'scheduled') {
+      pendingScheduledHint = true;
+    } else {
+      sendAdminPostNotification({
+        post: updated,
+        eventKind: mappedStatus,
+      }).catch(() => {});
+    }
 
     return res.json({ post: updated });
   } catch (err) {
@@ -697,4 +739,5 @@ app.use((err, req, res, next) => {
 app.listen(config.port, () => {
   logStartupDiagnostics();
   startSelfPing();
+  startScheduledPostWatcher();
 });
