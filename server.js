@@ -45,7 +45,11 @@ import {
   markWebhookEventProcessed,
   sendFailureAlertEmail,
 } from './src/zernio.js';
-import { sendAdminPostNotification, isEmailAlertsConfigured } from './src/notify.js';
+import {
+  sendAdminPostNotification,
+  sendTestAdminEmail,
+  isEmailAlertsConfigured,
+} from './src/notify.js';
 import {
   isCanvaConfigured,
   createPkcePair,
@@ -231,10 +235,22 @@ app.get('/api/status', async (req, res) => {
       storage,
       alerts: {
         configured: isEmailAlertsConfigured(),
+        emailTo: config.alerts.emailTo || '',
       },
     });
   } catch (err) {
     res.status(500).json({ error: `Status konnte nicht geladen werden: ${err.message}` });
+  }
+});
+
+app.post('/api/alerts/test', async (req, res) => {
+  try {
+    await sendTestAdminEmail();
+    res.json({ ok: true });
+  } catch (err) {
+    res.status(err.status || 500).json({
+      error: err.message || 'Test-E-Mail konnte nicht gesendet werden.',
+    });
   }
 });
 

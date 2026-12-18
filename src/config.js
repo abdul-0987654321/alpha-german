@@ -88,6 +88,9 @@ export const config = {
   },
   alerts: {
     resendApiKey: cleanEnvValue(process.env.RESEND_API_KEY),
+    resendFrom:
+      cleanEnvValue(process.env.RESEND_FROM) ||
+      'Alpha Kosmetik Studio <onboarding@resend.dev>',
     smtpHost: cleanEnvValue(process.env.SMTP_HOST) || 'smtp.gmail.com',
     smtpPort: Number(process.env.SMTP_PORT) || 465,
     smtpUser: cleanEnvValue(process.env.SMTP_USER),

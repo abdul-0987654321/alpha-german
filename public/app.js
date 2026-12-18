@@ -118,8 +118,11 @@ const I18N = {
     alertsHeading: 'E-Mail-Benachrichtigung',
     pillAlertsOn: 'Aktiv',
     pillAlertsOff: 'Optional aus',
-    alertsActive: 'Automatische E-Mails bei geplanten, veröffentlichten oder fehlgeschlagenen Beiträgen aktiv.',
-    alertsMissing: 'Optional: In Render SMTP_USER / SMTP_PASS oder RESEND_API_KEY + ALERT_EMAIL_TO setzen.',
+    alertsActive: 'Automatische E-Mails bei veröffentlichten oder fehlgeschlagenen Beiträgen aktiv.',
+    alertsMissing: 'Optional: In Render RESEND_API_KEY und ALERT_EMAIL_TO setzen.',
+    sendTestEmailBtn: 'Test-E-Mail senden',
+    sendingTestEmail: 'Wird gesendet…',
+    okTestEmail: 'Test-E-Mail wurde gesendet! Bitte Posteingang prüfen.',
     postLinkOpen: 'Beitrag ansehen',
     linksPending: 'Direktlinks erscheinen automatisch nach Veröffentlichung…',
     activeLabel: 'Aktiv',
@@ -241,8 +244,11 @@ const I18N = {
     alertsHeading: 'Email Notifications',
     pillAlertsOn: 'Active',
     pillAlertsOff: 'Not set',
-    alertsActive: 'Admin receives automatic emails when posts are scheduled, published, or fail.',
-    alertsMissing: 'Optional: Add SMTP_USER / SMTP_PASS or RESEND_API_KEY + ALERT_EMAIL_TO in Render.',
+    alertsActive: 'Admin receives automatic emails when posts go live or fail.',
+    alertsMissing: 'Optional: Add RESEND_API_KEY and ALERT_EMAIL_TO in Render.',
+    sendTestEmailBtn: 'Send Test Email',
+    sendingTestEmail: 'Sending…',
+    okTestEmail: 'Test email sent! Please check your inbox.',
     postLinkOpen: 'View post',
     linksPending: 'Direct links will appear automatically once live…',
     activeLabel: 'Active',
@@ -333,6 +339,7 @@ const refreshStatusBtn = document.getElementById('refreshStatusBtn');
 const logoutBtn = document.getElementById('logoutBtn');
 const canvaConnectBtn = document.getElementById('canvaConnectBtn');
 const canvaDisconnectBtn = document.getElementById('canvaDisconnectBtn');
+const sendTestEmailBtn = document.getElementById('sendTestEmailBtn');
 
 // ---------------------------------------------------------------------------
 // Language Switcher (DE / EN)
@@ -1319,10 +1326,14 @@ function renderStatus(data) {
   if (alertsPill && alertsDetail) {
     if (data.alerts?.configured) {
       setPill(alertsPill, true, t('pillAlertsOn'));
-      alertsDetail.textContent = t('alertsActive');
+      alertsDetail.textContent = data.alerts.emailTo
+        ? `${t('alertsActive')} (${data.alerts.emailTo})`
+        : t('alertsActive');
+      if (sendTestEmailBtn) sendTestEmailBtn.style.display = 'inline-flex';
     } else {
       setPill(alertsPill, false, t('pillAlertsOn'), t('pillAlertsOff'));
       alertsDetail.textContent = t('alertsMissing');
+      if (sendTestEmailBtn) sendTestEmailBtn.style.display = 'none';
     }
   }
 }
@@ -1348,6 +1359,23 @@ canvaDisconnectBtn.addEventListener('click', async () => {
     showBanner(err.message, 'error');
   }
 });
+
+if (sendTestEmailBtn) {
+  sendTestEmailBtn.addEventListener('click', async () => {
+    hideBanner();
+    sendTestEmailBtn.disabled = true;
+    sendTestEmailBtn.textContent = t('sendingTestEmail');
+    try {
+      await apiFetch('/api/alerts/test', { method: 'POST' });
+      showBanner(t('okTestEmail'), 'success');
+    } catch (err) {
+      showBanner(err.message, 'error');
+    } finally {
+      sendTestEmailBtn.disabled = false;
+      sendTestEmailBtn.textContent = t('sendTestEmailBtn');
+    }
+  });
+}
 
 logoutBtn.addEventListener('click', async () => {
   await fetch('/api/logout', { method: 'POST' });

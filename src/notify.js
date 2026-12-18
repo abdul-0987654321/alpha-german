@@ -66,6 +66,77 @@ function buildLinksHtml(platformLinks = {}) {
   return `<p><strong>Direktlinks zum Beitrag:</strong></p><ul>${items}</ul>`;
 }
 
+async function deliverEmail({ subject, html }) {
+  const transporter = getSmtpTransporter();
+  if (transporter) {
+    await transporter.sendMail({
+      from: `Alpha Kosmetik Studio <${config.alerts.smtpUser}>`,
+      to: config.alerts.emailTo,
+      subject,
+      html,
+    });
+    return;
+  }
+
+  if (config.alerts.resendApiKey) {
+    const res = await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${config.alerts.resendApiKey}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        from: config.alerts.resendFrom,
+        to: [config.alerts.emailTo],
+        subject,
+        html,
+      }),
+      signal: AbortSignal.timeout(10000),
+    });
+
+    if (!res.ok) {
+      const text = await res.text();
+      let msg = text;
+      try {
+        const parsed = JSON.parse(text);
+        msg = parsed.message || parsed.error || text;
+      } catch {
+        // keep raw
+      }
+      throw new Error(`Resend (${res.status}): ${msg}`);
+    }
+    return;
+  }
+
+  throw new Error('E-Mail-Versand ist noch nicht konfiguriert.');
+}
+
+export async function sendTestAdminEmail() {
+  if (!isEmailAlertsConfigured()) {
+    const err = new Error(
+      'Bitte setzen Sie RESEND_API_KEY und ALERT_EMAIL_TO in Render.'
+    );
+    err.status = 400;
+    throw err;
+  }
+
+  const dashboardUrl = config.appBaseUrl || 'https://alpha-german.onrender.com';
+  await deliverEmail({
+    subject: 'Alpha Kosmetik: Test-Benachrichtigung funktioniert',
+    html: `
+      <div style="font-family: Arial, sans-serif; color: #221E1B; line-height: 1.55; max-width: 600px;">
+        <h2 style="color: #8B1A1A;">Alpha Kosmetik E-Mail-Benachrichtigung</h2>
+        <p>Ihre Benachrichtigungen sind aktiv. Sie erhalten ab sofort automatisch eine kurze E-Mail, sobald ein Beitrag auf Instagram oder Facebook veröffentlicht wurde.</p>
+        <p style="margin-top: 18px;">
+          <a href="${escapeHtml(dashboardUrl)}" style="background:#8B1A1A;color:#fff;padding:10px 16px;border-radius:6px;text-decoration:none;display:inline-block;">
+            Dashboard öffnen
+          </a>
+        </p>
+      </div>
+    `,
+  });
+}
+
 export async function sendAdminPostNotification({ post, eventKind, errorMessage = '' }) {
   if (!isEmailAlertsConfigured() || !post) return;
 
@@ -130,33 +201,7 @@ export async function sendAdminPostNotification({ post, eventKind, errorMessage 
   `;
 
   try {
-    const transporter = getSmtpTransporter();
-    if (transporter) {
-      await transporter.sendMail({
-        from: `Alpha Kosmetik Studio <${config.alerts.smtpUser}>`,
-        to: config.alerts.emailTo,
-        subject,
-        html,
-      });
-      return;
-    }
-
-    if (config.alerts.resendApiKey) {
-      await fetch('https://api.resend.com/emails', {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${config.alerts.resendApiKey}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          from: 'Alpha Kosmetik Dashboard <onboarding@resend.dev>',
-          to: [config.alerts.emailTo],
-          subject,
-          html,
-        }),
-        signal: AbortSignal.timeout(10000),
-      });
-    }
+    await deliverEmail({ subject, html });
   } catch (err) {
     console.error('[Notify] Admin-E-Mail fehlgeschlagen:', err.message);
   }
