@@ -4,6 +4,7 @@ import crypto from 'crypto';
 import { config } from './config.js';
 
 const LOCAL_STORE_PATH = path.resolve(process.cwd(), 'data', 'store.json');
+const tokenMemoryCache = new Map();
 
 let writeQueue = Promise.resolve();
 function withLock(fn) {
@@ -280,15 +281,19 @@ export async function deletePost(id) {
 export async function getToken(provider) {
   if (!hasAppsScriptConfig()) {
     const store = await readLocalStore();
-    return store.tokens[provider] || null;
+    const localToken = store.tokens[provider] || null;
+    if (localToken) tokenMemoryCache.set(provider, localToken);
+    return localToken;
   }
 
-  const res = await callAppsScript('getToken', { key: provider });
-  if (!res.token || !res.token.value) return null;
-
   try {
+    const res = await callAppsScript('getToken', { key: provider });
+    if (!res.token || !res.token.value) {
+      return tokenMemoryCache.get(provider) || null;
+    }
+
     const parsed = JSON.parse(res.token.value);
-    return {
+    const tokenRecord = {
       provider,
       accessToken: parsed.accessToken || parsed.access_token || '',
       refreshToken: parsed.refreshToken || parsed.refresh_token || '',
@@ -296,8 +301,18 @@ export async function getToken(provider) {
       scope: parsed.scope || '',
       updatedAt: res.token.updatedAt || '',
     };
-  } catch {
-    return null;
+    if (tokenRecord.accessToken || tokenRecord.refreshToken) {
+      tokenMemoryCache.set(provider, tokenRecord);
+    }
+    return tokenRecord;
+  } catch (err) {
+    // Fall back to in-memory cache on transient Apps Script errors so UI doesn't flicker disconnected
+    const cached = tokenMemoryCache.get(provider);
+    if (cached) {
+      console.warn(`[Store] getToken(${provider}) Apps Script warn, using memory cache:`, err.message);
+      return cached;
+    }
+    throw err;
   }
 }
 
@@ -311,6 +326,8 @@ export async function saveToken(provider, tokenData) {
       scope: tokenData.scope || '',
       updatedAt: new Date().toISOString(),
     };
+
+    tokenMemoryCache.set(provider, record);
 
     if (!hasAppsScriptConfig()) {
       const store = await readLocalStore();
@@ -334,6 +351,7 @@ export async function saveToken(provider, tokenData) {
 
 export async function deleteToken(provider) {
   return withLock(async () => {
+    tokenMemoryCache.delete(provider);
     if (!hasAppsScriptConfig()) {
       const store = await readLocalStore();
       delete store.tokens[provider];

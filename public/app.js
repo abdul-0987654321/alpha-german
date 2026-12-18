@@ -393,6 +393,11 @@ async function apiFetch(url, options = {}) {
 // ---------------------------------------------------------------------------
 function switchTab(tabName) {
   state.activeTab = tabName;
+  try {
+    sessionStorage.setItem('alpha_active_tab', tabName);
+  } catch {
+    // ignore storage restriction
+  }
   navTabs.forEach((btn) => {
     btn.classList.toggle('active', btn.dataset.tab === tabName);
   });
@@ -1222,8 +1227,16 @@ logoutBtn.addEventListener('click', async () => {
   const canvaConnected = params.get('canva_connected');
   const canvaError = params.get('canva_error');
 
-  if (requestedTab && ['erstellen', 'verlauf', 'einstellungen'].includes(requestedTab)) {
-    switchTab(requestedTab);
+  let savedTab = '';
+  try {
+    savedTab = sessionStorage.getItem('alpha_active_tab') || '';
+  } catch {
+    savedTab = '';
+  }
+
+  const initialTab = requestedTab || savedTab;
+  if (initialTab && ['erstellen', 'verlauf', 'einstellungen'].includes(initialTab)) {
+    switchTab(initialTab);
   }
 
   if (canvaConnected === '1') {

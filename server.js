@@ -505,11 +505,14 @@ app.get('/api/canva/callback', async (req, res) => {
   console.log(`[Canva Callback] Token exchange redirect_uri=${redirectUri}`);
 
   try {
-    await exchangeAuthorizationCode({
+    const savedToken = await exchangeAuthorizationCode({
       code: String(code),
       codeVerifier: stored.codeVerifier,
       redirectUri,
     });
+    console.log(
+      `[Canva Callback] Token saved (storage=${config.sheets.scriptUrl ? 'sheets' : 'local'}, hasRefresh=${Boolean(savedToken?.refreshToken)})`
+    );
     const successRedirect = resolvePostCallbackRedirectUrl(
       req,
       '/?tab=einstellungen&canva_connected=1'

@@ -162,7 +162,23 @@ export async function getValidCanvaAccessToken() {
 
 export async function getCanvaStatus() {
   const configured = isCanvaConfigured();
-  const token = await getToken(CANVA_PROVIDER);
+  let token = await getToken(CANVA_PROVIDER);
+
+  // Proactively refresh if token is nearing expiry so connection stays alive across refreshes
+  if (
+    configured &&
+    token &&
+    token.refreshToken &&
+    (!token.expiresAt || Date.now() >= token.expiresAt - 10 * 60 * 1000)
+  ) {
+    try {
+      await getValidCanvaAccessToken();
+      token = await getToken(CANVA_PROVIDER);
+    } catch (err) {
+      console.warn('[Canva Status] Proactive refresh warning:', err.message);
+    }
+  }
+
   const connected = Boolean(token && (token.accessToken || token.refreshToken));
 
   return {

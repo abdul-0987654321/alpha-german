@@ -78,7 +78,7 @@ export async function createPresignedUpload({ filename, contentType, size }) {
 function normalizeAccount(raw) {
   return {
     id: raw._id || raw.id || '',
-    platform: String(raw.platform || raw.provider || '').toLowerCase(),
+    platform: String(raw.platform || raw.provider || raw.type || '').toLowerCase(),
     username: raw.username || raw.handle || '',
     displayName: raw.displayName || raw.name || raw.username || '',
     profilePicture: raw.profilePicture || raw.avatarUrl || '',

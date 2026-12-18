@@ -68,8 +68,8 @@ export const config = {
     model: process.env.OPENAI_MODEL || 'gpt-4o-mini',
   },
   zernio: {
-    apiKey: process.env.ZERNIO_API_KEY || '',
-    webhookSecret: process.env.ZERNIO_WEBHOOK_SECRET || '',
+    apiKey: cleanEnvValue(process.env.ZERNIO_API_KEY),
+    webhookSecret: cleanEnvValue(process.env.ZERNIO_WEBHOOK_SECRET),
     baseUrl: 'https://zernio.com/api/v1',
   },
   canva: {
