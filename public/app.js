@@ -605,43 +605,129 @@ function resetMediaState() {
 
 clearMediaBtn.addEventListener('click', resetMediaState);
 
+async function detectImageFormat(file) {
+  try {
+    const buf = await file.slice(0, 12).arrayBuffer();
+    const b = new Uint8Array(buf);
+    if (b.length >= 3 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) {
+      return 'jpeg';
+    }
+    if (b.length >= 4 && b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47) {
+      return 'png';
+    }
+  } catch {
+    // fallback to conversion
+  }
+  return 'other';
+}
+
+async function ensureInstagramSafeImage(file) {
+  const fmt = await detectImageFormat(file);
+  if (fmt === 'jpeg') {
+    if (file.type === 'image/jpeg') return file;
+    return new File([file], file.name.replace(/\.[^.]+$/, '') + '.jpg', {
+      type: 'image/jpeg',
+    });
+  }
+  if (fmt === 'png') {
+    if (file.type === 'image/png') return file;
+    return new File([file], file.name.replace(/\.[^.]+$/, '') + '.png', {
+      type: 'image/png',
+    });
+  }
+
+  // Convert WebP (including WhatsApp .jpg files that are secretly WebP), AVIF, etc. to real JPEG
+  const objectUrl = URL.createObjectURL(file);
+  try {
+    const img = await new Promise((resolve, reject) => {
+      const el = new Image();
+      el.onload = () => resolve(el);
+      el.onerror = () => reject(new Error('Bild konnte im Browser nicht verarbeitet werden.'));
+      el.src = objectUrl;
+    });
+
+    const maxDim = 2160;
+    let w = img.naturalWidth || img.width;
+    let h = img.naturalHeight || img.height;
+    if (w > maxDim || h > maxDim) {
+      const ratio = Math.min(maxDim / w, maxDim / h);
+      w = Math.round(w * ratio);
+      h = Math.round(h * ratio);
+    }
+
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillRect(0, 0, w, h);
+    ctx.drawImage(img, 0, 0, w, h);
+
+    const jpegBlob = await new Promise((resolve, reject) => {
+      canvas.toBlob(
+        (blob) => (blob ? resolve(blob) : reject(new Error('JPEG-Konvertierung fehlgeschlagen.'))),
+        'image/jpeg',
+        0.92
+      );
+    });
+
+    const baseName = file.name.replace(/\.[^.]+$/, '') || 'alpha-kosmetik';
+    return new File([jpegBlob], `${baseName}.jpg`, { type: 'image/jpeg' });
+  } finally {
+    URL.revokeObjectURL(objectUrl);
+  }
+}
+
 async function handleFileSelected(file) {
   if (!file) return;
   hideBanner();
 
-  const isVideo = file.type.startsWith('video/');
-  const isImage = file.type.startsWith('image/');
+  const isVideo =
+    file.type.startsWith('video/') || /\.(mp4|mov|m4v|webm)$/i.test(file.name);
+  const isImage =
+    file.type.startsWith('image/') ||
+    /\.(jpe?g|jfif|png|webp|avif|gif|bmp|heic|heif|svg)$/i.test(file.name);
   if (!isVideo && !isImage) {
     showBanner(t('errInvalidFile'), 'error');
     return;
+  }
+
+  let uploadFile = file;
+  if (isImage) {
+    try {
+      uploadFile = await ensureInstagramSafeImage(file);
+    } catch (err) {
+      showBanner(err.message, 'error');
+      return;
+    }
   }
 
   if (state.media.localPreviewUrl && state.media.localPreviewUrl.startsWith('blob:')) {
     URL.revokeObjectURL(state.media.localPreviewUrl);
   }
 
-  const localUrl = URL.createObjectURL(file);
+  const localUrl = URL.createObjectURL(uploadFile);
   state.media = {
     publicUrl: '',
     localPreviewUrl: localUrl,
     mediaType: isVideo ? 'video' : 'image',
-    filename: file.name,
+    filename: uploadFile.name,
     uploading: true,
     fromCanva: false,
     canvaDesignId: '',
-    rawFile: isImage ? file : null,
+    rawFile: isImage ? uploadFile : null,
   };
 
   mediaTypeBadge.textContent = isVideo ? t('badgeVideo') : t('badgePhoto');
-  mediaSelectedName.textContent = file.name;
+  mediaSelectedName.textContent = uploadFile.name;
   mediaSelectedBar.classList.add('visible');
   updatePhoneMediaPreview();
 
   try {
     const publicUrl = await uploadBlobToZernio(
-      file,
-      file.name,
-      file.type || (isVideo ? 'video/mp4' : 'image/jpeg')
+      uploadFile,
+      uploadFile.name,
+      uploadFile.type || (isVideo ? 'video/mp4' : 'image/jpeg')
     );
     state.media.publicUrl = publicUrl;
     state.media.uploading = false;
@@ -763,7 +849,8 @@ generateCanvaBtn.addEventListener('click', async () => {
       formData.append('brandTemplateId', canvaTemplateSelect.value);
     }
     if (chosenFile) {
-      formData.append('file', chosenFile);
+      const safeCanvaFile = await ensureInstagramSafeImage(chosenFile);
+      formData.append('file', safeCanvaFile);
     } else if (state.media.publicUrl && state.media.mediaType === 'image') {
       formData.append('imageUrl', state.media.publicUrl);
     }
