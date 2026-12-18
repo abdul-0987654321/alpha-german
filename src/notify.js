@@ -20,10 +20,20 @@ function getSmtpTransporter() {
   return smtpTransporter;
 }
 
+export function isEmailJsConfigured() {
+  return Boolean(
+    config.alerts.emailjsServiceId &&
+      config.alerts.emailjsTemplateId &&
+      config.alerts.emailjsPublicKey
+  );
+}
+
 export function isEmailAlertsConfigured() {
   return Boolean(
     config.alerts.emailTo &&
-      (config.alerts.resendApiKey || (config.alerts.smtpUser && config.alerts.smtpPass))
+      (isEmailJsConfigured() ||
+        config.alerts.resendApiKey ||
+        (config.alerts.smtpUser && config.alerts.smtpPass))
   );
 }
 
@@ -66,7 +76,41 @@ function buildLinksHtml(platformLinks = {}) {
   return `<p><strong>Direktlinks zum Beitrag:</strong></p><ul>${items}</ul>`;
 }
 
-async function deliverEmail({ subject, html }) {
+async function deliverEmail({ subject, html, textMessage = '' }) {
+  if (isEmailJsConfigured()) {
+    const body = {
+      service_id: config.alerts.emailjsServiceId,
+      template_id: config.alerts.emailjsTemplateId,
+      user_id: config.alerts.emailjsPublicKey,
+      ...(config.alerts.emailjsPrivateKey
+        ? { accessToken: config.alerts.emailjsPrivateKey }
+        : {}),
+      template_params: {
+        to_email: config.alerts.emailTo,
+        email: config.alerts.emailTo,
+        subject,
+        message: textMessage || subject,
+        html_message: html,
+        dashboard_url: config.appBaseUrl || 'https://alpha-german.onrender.com',
+      },
+    };
+
+    const res = await fetch('https://api.emailjs.com/api/v1.0/email/send', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(12000),
+    });
+
+    if (!res.ok) {
+      const errText = await res.text();
+      throw new Error(`EmailJS (${res.status}): ${errText}`);
+    }
+    return;
+  }
+
   const transporter = getSmtpTransporter();
   if (transporter) {
     await transporter.sendMail({
@@ -114,15 +158,17 @@ async function deliverEmail({ subject, html }) {
 export async function sendTestAdminEmail() {
   if (!isEmailAlertsConfigured()) {
     const err = new Error(
-      'Bitte setzen Sie RESEND_API_KEY und ALERT_EMAIL_TO in Render.'
+      'Bitte setzen Sie EmailJS (EMAILJS_SERVICE_ID, EMAILJS_TEMPLATE_ID, EMAILJS_PUBLIC_KEY) und ALERT_EMAIL_TO in Render.'
     );
     err.status = 400;
     throw err;
   }
 
   const dashboardUrl = config.appBaseUrl || 'https://alpha-german.onrender.com';
+  const plain = `Alpha Kosmetik: Ihre E-Mail-Benachrichtigungen sind aktiv. Dashboard: ${dashboardUrl}`;
   await deliverEmail({
     subject: 'Alpha Kosmetik: Test-Benachrichtigung funktioniert',
+    textMessage: plain,
     html: `
       <div style="font-family: Arial, sans-serif; color: #221E1B; line-height: 1.55; max-width: 600px;">
         <h2 style="color: #8B1A1A;">Alpha Kosmetik E-Mail-Benachrichtigung</h2>
@@ -200,8 +246,23 @@ export async function sendAdminPostNotification({ post, eventKind, errorMessage 
     </div>
   `;
 
+  const plainLinks = Object.entries(post.platformLinks || {})
+    .filter(([, u]) => Boolean(u))
+    .map(([p, u]) => `${p}: ${u}`)
+    .join('\n');
+  const plainText = [
+    heading,
+    `Kanäle: ${platformsText || 'Instagram / Facebook'}`,
+    plainLinks,
+    errorMessage || post.errorMessage || '',
+    `Text: ${(post.caption || '').slice(0, 240)}`,
+    `Dashboard: ${dashboardUrl}`,
+  ]
+    .filter(Boolean)
+    .join('\n\n');
+
   try {
-    await deliverEmail({ subject, html });
+    await deliverEmail({ subject, html, textMessage: plainText });
   } catch (err) {
     console.error('[Notify] Admin-E-Mail fehlgeschlagen:', err.message);
   }

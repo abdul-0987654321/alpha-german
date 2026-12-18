@@ -87,6 +87,10 @@ export const config = {
     secret: cleanEnvValue(process.env.GOOGLE_SHEET_SECRET),
   },
   alerts: {
+    emailjsServiceId: cleanEnvValue(process.env.EMAILJS_SERVICE_ID),
+    emailjsTemplateId: cleanEnvValue(process.env.EMAILJS_TEMPLATE_ID),
+    emailjsPublicKey: cleanEnvValue(process.env.EMAILJS_PUBLIC_KEY),
+    emailjsPrivateKey: cleanEnvValue(process.env.EMAILJS_PRIVATE_KEY),
     resendApiKey: cleanEnvValue(process.env.RESEND_API_KEY),
     resendFrom:
       cleanEnvValue(process.env.RESEND_FROM) ||
@@ -202,16 +206,28 @@ export function logStartupDiagnostics() {
         : 'Lokaler JSON-Fallback (nur Entwicklung)'
     )
   );
+  const hasEmailJs = Boolean(
+    config.alerts.emailjsServiceId &&
+      config.alerts.emailjsTemplateId &&
+      config.alerts.emailjsPublicKey
+  );
   const hasEmailAlerts = Boolean(
     config.alerts.emailTo &&
-      (config.alerts.resendApiKey || (config.alerts.smtpUser && config.alerts.smtpPass))
+      (hasEmailJs ||
+        config.alerts.resendApiKey ||
+        (config.alerts.smtpUser && config.alerts.smtpPass))
   );
+  const emailProviderLabel = hasEmailJs
+    ? 'EmailJS'
+    : config.alerts.smtpUser
+      ? 'SMTP'
+      : 'Resend';
   console.log(
     status(
       hasEmailAlerts,
       'Admin-E-Mail',
       hasEmailAlerts
-        ? `${config.alerts.smtpUser ? 'SMTP' : 'Resend'} aktiv -> ${config.alerts.emailTo}`
+        ? `${emailProviderLabel} aktiv -> ${config.alerts.emailTo}`
         : 'Optional deaktiviert'
     )
   );
