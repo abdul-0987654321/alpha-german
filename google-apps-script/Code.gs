@@ -28,6 +28,7 @@ var SHEET_SCHEMAS = {
     'canvaDesignId',
     'zernioPostId',
     'error',
+    'platformLinks',
   ],
   Tokens: ['key', 'value', 'updatedAt'],
   WebhookEvents: ['eventId', 'eventType', 'receivedAt'],
@@ -54,6 +55,14 @@ function getOrCreateSheet(tabName) {
   if (sheet.getLastRow() === 0) {
     sheet.getRange(1, 1, 1, headers.length).setValues([headers]);
     sheet.setFrozenRows(1);
+    return sheet;
+  }
+
+  // Auto-upgrade existing sheet headers if new columns were added (e.g. platformLinks)
+  var lastCol = sheet.getLastColumn();
+  if (lastCol < headers.length) {
+    var missing = headers.slice(lastCol);
+    sheet.getRange(1, lastCol + 1, 1, missing.length).setValues([missing]);
   }
   return sheet;
 }
@@ -79,7 +88,7 @@ function postObjToRow(post) {
   for (var i = 0; i < headers.length; i++) {
     var key = headers[i];
     var val = post[key];
-    if (key === 'platforms' && Array.isArray(val)) {
+    if ((key === 'platforms' || key === 'platformLinks') && val && typeof val === 'object') {
       val = JSON.stringify(val);
     }
     row.push(val !== undefined && val !== null ? String(val) : '');
@@ -161,6 +170,7 @@ function doPost(e) {
         canvaDesignId: payload.canvaDesignId || '',
         zernioPostId: payload.zernioPostId || '',
         error: payload.error || payload.errorMessage || '',
+        platformLinks: payload.platformLinks || '{}',
       };
       saveSheet.appendRow(postObjToRow(newPost));
       return jsonResponse({ ok: true, post: newPost });
@@ -205,6 +215,10 @@ function doPost(e) {
                 : payload.errorMessage !== undefined
                   ? payload.errorMessage
                   : existing.error,
+            platformLinks:
+              payload.platformLinks !== undefined
+                ? payload.platformLinks
+                : existing.platformLinks,
           };
           updSheet
             .getRange(r + 2, 1, 1, SHEET_SCHEMAS.Posts.length)

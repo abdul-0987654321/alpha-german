@@ -14,6 +14,9 @@ const I18N = {
     orDivider: 'oder',
     canvaToggleShow: 'Mit Canva-Vorlage gestalten',
     canvaToggleHide: 'Canva-Bereich ausblenden',
+    canvaTemplateLabel: 'Canva-Vorlage auswählen',
+    canvaDefaultTemplate: 'Standard-Vorlage (EAHd_QML3bk)',
+    canvaLoadingTemplates: 'Vorlagen werden geladen…',
     canvaPhotoLabel: 'Foto für die Vorlage (optional, falls oben noch kein Foto gewählt wurde)',
     canvaTitleLabel: 'Titel auf dem Bild',
     canvaTitlePlaceholder: 'z. B. PowerShape 3MAX+',
@@ -48,6 +51,7 @@ const I18N = {
     phoneMediaPlaceholder: 'Ihr Foto oder Video erscheint hier in der Vorschau.',
     phoneCaptionPlaceholder: 'Ihr Beitragstext erscheint hier, sobald Sie Text schreiben oder erstellen lassen…',
     historyHeading: 'Geplant & Verlauf',
+    autoRefreshNote: 'Live-Abgleich alle 10 Sek.',
     refreshBtn: 'Aktualisieren',
     settingsHeading: 'Einstellungen & Verbindungen',
     checkStatusBtn: 'Status prüfen',
@@ -111,6 +115,13 @@ const I18N = {
     openaiMissing: 'OpenAI API-Schlüssel fehlt noch.',
     storageSheetsOk: 'Beiträge & Canva-Zugang werden dauerhaft in Google Sheets gespeichert.',
     storageLocalDetail: 'Google Sheets nicht konfiguriert – Daten werden lokal in data/store.json gespeichert.',
+    alertsHeading: 'E-Mail-Benachrichtigung',
+    pillAlertsOn: 'Aktiv',
+    pillAlertsOff: 'Optional aus',
+    alertsActive: 'Automatische E-Mails bei geplanten, veröffentlichten oder fehlgeschlagenen Beiträgen aktiv.',
+    alertsMissing: 'Optional: In Render SMTP_USER / SMTP_PASS oder RESEND_API_KEY + ALERT_EMAIL_TO setzen.',
+    postLinkOpen: 'Beitrag ansehen',
+    linksPending: 'Direktlinks erscheinen automatisch nach Veröffentlichung…',
     activeLabel: 'Aktiv',
   },
   en: {
@@ -126,6 +137,9 @@ const I18N = {
     orDivider: 'or',
     canvaToggleShow: 'Design with Canva Template',
     canvaToggleHide: 'Hide Canva Designer',
+    canvaTemplateLabel: 'Select Canva template',
+    canvaDefaultTemplate: 'Default Template (EAHd_QML3bk)',
+    canvaLoadingTemplates: 'Loading templates…',
     canvaPhotoLabel: 'Photo for template (optional if already uploaded above)',
     canvaTitleLabel: 'Title on image',
     canvaTitlePlaceholder: 'e.g. PowerShape 3MAX+',
@@ -160,6 +174,7 @@ const I18N = {
     phoneMediaPlaceholder: 'Your photo or video preview will appear here.',
     phoneCaptionPlaceholder: 'Your post caption will appear here as you type or generate it…',
     historyHeading: 'Scheduled & History',
+    autoRefreshNote: 'Auto-refreshing every 10s',
     refreshBtn: 'Refresh',
     settingsHeading: 'Settings & Connections',
     checkStatusBtn: 'Check Status',
@@ -223,6 +238,13 @@ const I18N = {
     openaiMissing: 'OPENAI_API_KEY is missing.',
     storageSheetsOk: 'Posts & Canva tokens are persisted in Google Sheets.',
     storageLocalDetail: 'Google Sheets not configured – storing locally in data/store.json.',
+    alertsHeading: 'Email Notifications',
+    pillAlertsOn: 'Active',
+    pillAlertsOff: 'Not set',
+    alertsActive: 'Admin receives automatic emails when posts are scheduled, published, or fail.',
+    alertsMissing: 'Optional: Add SMTP_USER / SMTP_PASS or RESEND_API_KEY + ALERT_EMAIL_TO in Render.',
+    postLinkOpen: 'View post',
+    linksPending: 'Direct links will appear automatically once live…',
     activeLabel: 'Active',
   },
 };
@@ -244,6 +266,9 @@ const state = {
   mode: 'now', // 'now' | 'schedule'
   submitting: false,
   canvaGenerating: false,
+  canvaTemplatesLoaded: false,
+  canvaTemplates: [],
+  autoRefreshTimer: null,
   lastStatusData: null,
 };
 
@@ -272,6 +297,8 @@ const clearMediaBtn = document.getElementById('clearMediaBtn');
 
 const toggleCanvaBtn = document.getElementById('toggleCanvaBtn');
 const canvaPanel = document.getElementById('canvaPanel');
+const canvaTemplateSelect = document.getElementById('canvaTemplateSelect');
+const canvaTemplateThumb = document.getElementById('canvaTemplateThumb');
 const canvaPhotoInput = document.getElementById('canvaPhotoInput');
 const canvaTitleInput = document.getElementById('canvaTitleInput');
 const canvaSubtitleInput = document.getElementById('canvaSubtitleInput');
@@ -391,6 +418,22 @@ async function apiFetch(url, options = {}) {
 // ---------------------------------------------------------------------------
 // Navigation Tabs
 // ---------------------------------------------------------------------------
+function startAutoRefresh() {
+  if (state.autoRefreshTimer) return;
+  state.autoRefreshTimer = setInterval(() => {
+    if (state.activeTab === 'verlauf' && document.visibilityState === 'visible') {
+      loadPosts({ silent: true });
+    }
+  }, 10000);
+}
+
+function stopAutoRefresh() {
+  if (state.autoRefreshTimer) {
+    clearInterval(state.autoRefreshTimer);
+    state.autoRefreshTimer = null;
+  }
+}
+
 function switchTab(tabName) {
   state.activeTab = tabName;
   try {
@@ -407,8 +450,12 @@ function switchTab(tabName) {
 
   if (tabName === 'verlauf') {
     loadPosts();
-  } else if (tabName === 'einstellungen') {
-    loadStatus();
+    startAutoRefresh();
+  } else {
+    stopAutoRefresh();
+    if (tabName === 'einstellungen') {
+      loadStatus();
+    }
   }
 }
 
@@ -632,9 +679,56 @@ dropzone.addEventListener('drop', (e) => {
 // ---------------------------------------------------------------------------
 // Step 1b: Canva Brand Template Generator
 // ---------------------------------------------------------------------------
+function updateTemplateThumb() {
+  const selectedId = canvaTemplateSelect.value;
+  const found = state.canvaTemplates.find((tpl) => tpl.id === selectedId);
+  if (found && found.thumbnailUrl) {
+    canvaTemplateThumb.src = found.thumbnailUrl;
+    canvaTemplateThumb.alt = found.title || '';
+    canvaTemplateThumb.classList.add('visible');
+  } else {
+    canvaTemplateThumb.classList.remove('visible');
+    canvaTemplateThumb.removeAttribute('src');
+  }
+}
+
+async function loadCanvaTemplates() {
+  if (state.canvaTemplatesLoaded) return;
+  try {
+    const prevVal = canvaTemplateSelect.value;
+    const data = await apiFetch('/api/canva/templates');
+    const templates = Array.isArray(data.templates) ? data.templates : [];
+    state.canvaTemplates = templates;
+    state.canvaTemplatesLoaded = true;
+
+    if (templates.length > 0) {
+      canvaTemplateSelect.innerHTML = '';
+      for (const tpl of templates) {
+        const opt = document.createElement('option');
+        opt.value = tpl.id;
+        opt.textContent = tpl.title || tpl.id;
+        canvaTemplateSelect.appendChild(opt);
+      }
+      if (templates.some((tpl) => tpl.id === prevVal)) {
+        canvaTemplateSelect.value = prevVal;
+      } else if (data.defaultTemplateId && templates.some((tpl) => tpl.id === data.defaultTemplateId)) {
+        canvaTemplateSelect.value = data.defaultTemplateId;
+      }
+      updateTemplateThumb();
+    }
+  } catch {
+    // Keep default template option silently if Canva isn't connected yet
+  }
+}
+
+canvaTemplateSelect.addEventListener('change', updateTemplateThumb);
+
 toggleCanvaBtn.addEventListener('click', () => {
   const isOpen = canvaPanel.classList.toggle('visible');
   toggleCanvaBtn.textContent = isOpen ? t('canvaToggleHide') : t('canvaToggleShow');
+  if (isOpen) {
+    loadCanvaTemplates();
+  }
 });
 
 generateCanvaBtn.addEventListener('click', async () => {
@@ -658,6 +752,9 @@ generateCanvaBtn.addEventListener('click', async () => {
     const formData = new FormData();
     formData.append('title', title);
     formData.append('subtitle', subtitle);
+    if (canvaTemplateSelect.value) {
+      formData.append('brandTemplateId', canvaTemplateSelect.value);
+    }
     if (chosenFile) {
       formData.append('file', chosenFile);
     } else if (state.media.publicUrl && state.media.mediaType === 'image') {
@@ -969,8 +1066,10 @@ function getStatusInfo(status) {
   return map[status] || map.scheduled;
 }
 
-async function loadPosts() {
-  postsList.innerHTML = `<div class="empty-state">${t('loadingPosts')}</div>`;
+async function loadPosts({ silent = false } = {}) {
+  if (!silent) {
+    postsList.innerHTML = `<div class="empty-state">${t('loadingPosts')}</div>`;
+  }
   try {
     const data = await apiFetch('/api/posts');
     const posts = data.posts || [];
@@ -1020,7 +1119,7 @@ async function loadPosts() {
       dateEl.textContent =
         post.status === 'scheduled' && post.scheduledFor
           ? `${t('scheduledForPrefix')}${formatZurichDate(post.scheduledFor)}`
-          : formatZurichDate(post.createdAt);
+          : formatZurichDate(post.publishedAt || post.createdAt);
       metaTop.appendChild(dateEl);
 
       const excerpt = document.createElement('div');
@@ -1029,6 +1128,32 @@ async function loadPosts() {
 
       content.appendChild(metaTop);
       content.appendChild(excerpt);
+
+      const linksObj = post.platformLinks && typeof post.platformLinks === 'object' ? post.platformLinks : {};
+      const linkEntries = Object.entries(linksObj).filter(([, url]) => Boolean(url));
+      if (linkEntries.length > 0 || post.status === 'published' || post.status === 'partial') {
+        const linksRow = document.createElement('div');
+        linksRow.className = 'post-links-row';
+        if (linkEntries.length > 0) {
+          for (const [plat, url] of linkEntries) {
+            const a = document.createElement('a');
+            a.className = 'post-link-pill';
+            a.href = url;
+            a.target = '_blank';
+            a.rel = 'noopener noreferrer';
+            const label =
+              plat === 'instagram' ? 'Instagram' : plat === 'facebook' ? 'Facebook' : plat;
+            a.textContent = `${label} · ${t('postLinkOpen')} ↗`;
+            linksRow.appendChild(a);
+          }
+        } else {
+          const pending = document.createElement('span');
+          pending.className = 'post-link-pending';
+          pending.textContent = t('linksPending');
+          linksRow.appendChild(pending);
+        }
+        content.appendChild(linksRow);
+      }
 
       if (post.errorMessage) {
         const errNote = document.createElement('div');
@@ -1093,7 +1218,7 @@ async function loadPosts() {
   }
 }
 
-refreshPostsBtn.addEventListener('click', loadPosts);
+refreshPostsBtn.addEventListener('click', () => loadPosts({ silent: false }));
 
 // ---------------------------------------------------------------------------
 // Tab 3: Einstellungen & Status
@@ -1186,6 +1311,19 @@ function renderStatus(data) {
   } else {
     setPill(storagePill, false, t('pillConnected'), t('pillError'));
     storageDetail.textContent = data.storage?.detail || '';
+  }
+
+  // Admin Email Notifications
+  const alertsPill = document.getElementById('alertsStatusPill');
+  const alertsDetail = document.getElementById('alertsStatusDetail');
+  if (alertsPill && alertsDetail) {
+    if (data.alerts?.configured) {
+      setPill(alertsPill, true, t('pillAlertsOn'));
+      alertsDetail.textContent = t('alertsActive');
+    } else {
+      setPill(alertsPill, false, t('pillAlertsOn'), t('pillAlertsOff'));
+      alertsDetail.textContent = t('alertsMissing');
+    }
   }
 }
 

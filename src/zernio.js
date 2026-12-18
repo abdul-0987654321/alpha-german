@@ -1,5 +1,6 @@
 import crypto from 'crypto';
 import { config } from './config.js';
+import { sendAdminPostNotification } from './notify.js';
 
 const processedEventIds = new Set();
 const MAX_PROCESSED_EVENTS = 5000;
@@ -120,6 +121,70 @@ export async function getAccounts() {
   }
 }
 
+export function extractPlatformLinks(postObj) {
+  const links = {};
+  const list = Array.isArray(postObj?.platforms) ? postObj.platforms : [];
+  for (const item of list) {
+    if (!item || typeof item !== 'object') continue;
+    const plat = String(item.platform || item.provider || '').toLowerCase();
+    const url = item.platformPostUrl || item.postUrl || item.permalink || item.url || '';
+    if (plat && url) {
+      links[plat] = String(url);
+    }
+  }
+  return links;
+}
+
+export function mapZernioPostStatus(postObj, publishNow = false) {
+  const rawStatus = String(postObj?.status || '').toLowerCase();
+  const list = Array.isArray(postObj?.platforms) ? postObj.platforms : [];
+
+  if (rawStatus === 'published' || rawStatus === 'partial' || rawStatus === 'failed') {
+    return rawStatus;
+  }
+
+  if (list.length > 0) {
+    const statuses = list.map((p) => String(p?.status || '').toLowerCase()).filter(Boolean);
+    if (statuses.length > 0) {
+      const anyPublished = statuses.some((s) => s === 'published' || Boolean(list.find((p) => p.platformPostUrl)));
+      const allPublished = statuses.every((s) => s === 'published');
+      const allFailed = statuses.every((s) => s === 'failed');
+      if (allPublished) return 'published';
+      if (allFailed) return 'failed';
+      if (anyPublished && statuses.some((s) => s === 'failed')) return 'partial';
+    }
+  }
+
+  if (rawStatus === 'scheduled' || rawStatus === 'pending') return 'scheduled';
+  return publishNow ? 'published' : 'scheduled';
+}
+
+export function extractZernioError(postObj) {
+  if (!postObj) return '';
+  if (postObj.errorMessage || postObj.error) {
+    return String(postObj.errorMessage || postObj.error);
+  }
+  const list = Array.isArray(postObj.platforms) ? postObj.platforms : [];
+  const errs = list
+    .filter((p) => p && (p.errorMessage || p.error))
+    .map((p) => `${p.platform || 'Plattform'}: ${p.errorMessage || p.error}`);
+  return errs.join(' | ');
+}
+
+export async function getPostFromZernio(zernioPostId) {
+  if (!zernioPostId || !config.zernio.apiKey) return null;
+  const data = await zernioFetch(`/posts/${encodeURIComponent(zernioPostId)}`);
+  const postObj = data.post || data.data || data;
+  return {
+    zernioPostId: postObj._id || postObj.id || zernioPostId,
+    status: mapZernioPostStatus(postObj, false),
+    platformLinks: extractPlatformLinks(postObj),
+    errorMessage: extractZernioError(postObj),
+    publishedAt: postObj.publishedAt || '',
+    raw: postObj,
+  };
+}
+
 export async function createPostOnZernio({
   caption,
   mediaUrl,
@@ -186,11 +251,14 @@ export async function createPostOnZernio({
 
   const postObj = data.post || data.data || data;
   const zernioPostId = postObj._id || postObj.id || '';
-  const zernioStatus = String(postObj.status || (publishNow ? 'published' : 'scheduled')).toLowerCase();
+  const zernioStatus = mapZernioPostStatus(postObj, publishNow);
+  const platformLinks = extractPlatformLinks(postObj);
 
   return {
     zernioPostId,
     status: zernioStatus,
+    platformLinks,
+    errorMessage: extractZernioError(postObj),
     raw: postObj,
   };
 }
@@ -243,37 +311,9 @@ export function markWebhookEventProcessed(eventId) {
 }
 
 export async function sendFailureAlertEmail({ post, errorMessage }) {
-  if (!config.alerts.resendApiKey || !config.alerts.emailTo) return;
-
-  try {
-    const subject = 'Alpha Kosmetik: Beitrag konnte nicht veröffentlicht werden';
-    const preview = (post?.caption || '').slice(0, 140);
-    const html = `
-      <div style="font-family: Arial, sans-serif; color: #221E1B; line-height: 1.5;">
-        <h2 style="color: #8B1A1A;">Hinweis zur Beitragsveröffentlichung</h2>
-        <p>Ein geplanter oder gesendeter Beitrag bei <strong>Alpha Kosmetik</strong> konnte leider nicht vollständig veröffentlicht werden.</p>
-        <p><strong>Plattformen:</strong> ${(post?.platforms || []).join(', ') || 'Unbekannt'}</p>
-        <p><strong>Fehlerdetail:</strong> ${errorMessage || 'Unbekannter Fehler'}</p>
-        <p><strong>Textvorschau:</strong><br/>${preview}</p>
-        <p>Bitte öffnen Sie das <a href="${config.appBaseUrl}">Alpha Kosmetik Dashboard</a>, um den Beitrag erneut zu versuchen.</p>
-      </div>
-    `;
-
-    await fetch('https://api.resend.com/emails', {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${config.alerts.resendApiKey}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        from: 'Alpha Kosmetik Dashboard <onboarding@resend.dev>',
-        to: [config.alerts.emailTo],
-        subject,
-        html,
-      }),
-      signal: AbortSignal.timeout(10000),
-    });
-  } catch (err) {
-    console.error('Resend Alert E-Mail fehlgeschlagen:', err.message);
-  }
+  await sendAdminPostNotification({
+    post,
+    eventKind: post?.status === 'partial' ? 'partial' : 'failed',
+    errorMessage,
+  });
 }

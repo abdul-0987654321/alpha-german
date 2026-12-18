@@ -77,6 +77,20 @@ function normalizePost(raw) {
     }
   }
 
+  let platformLinks = {};
+  if (raw.platformLinks && typeof raw.platformLinks === 'object' && !Array.isArray(raw.platformLinks)) {
+    platformLinks = raw.platformLinks;
+  } else if (typeof raw.platformLinks === 'string' && raw.platformLinks.trim()) {
+    try {
+      const parsedLinks = JSON.parse(raw.platformLinks);
+      if (parsedLinks && typeof parsedLinks === 'object' && !Array.isArray(parsedLinks)) {
+        platformLinks = parsedLinks;
+      }
+    } catch {
+      platformLinks = {};
+    }
+  }
+
   const errorText = raw.errorMessage || raw.error || '';
   return {
     id: String(raw.id),
@@ -86,6 +100,7 @@ function normalizePost(raw) {
     mediaUrl: String(raw.mediaUrl || ''),
     mediaType: String(raw.mediaType || 'image'),
     platforms,
+    platformLinks,
     scheduledFor: String(raw.scheduledFor || ''),
     publishedAt: String(raw.publishedAt || ''),
     createdAt: String(raw.createdAt || ''),
@@ -193,6 +208,7 @@ export async function createPost(postInput) {
       mediaUrl: postInput.mediaUrl || '',
       mediaType: postInput.mediaType || 'image',
       platforms: postInput.platforms || [],
+      platformLinks: postInput.platformLinks || {},
       scheduledFor: postInput.scheduledFor || '',
       publishedAt:
         postInput.publishedAt || (status === 'published' ? now : ''),
@@ -213,6 +229,7 @@ export async function createPost(postInput) {
     const res = await callAppsScript('savePost', {
       ...post,
       platforms: JSON.stringify(post.platforms || []),
+      platformLinks: JSON.stringify(post.platformLinks || {}),
     });
     return normalizePost(res.post || post);
   });
@@ -249,6 +266,9 @@ export async function updatePost(id, updates) {
     const payload = { id, ...updates };
     if (Array.isArray(payload.platforms)) {
       payload.platforms = JSON.stringify(payload.platforms);
+    }
+    if (payload.platformLinks && typeof payload.platformLinks === 'object') {
+      payload.platformLinks = JSON.stringify(payload.platformLinks);
     }
     if (errorVal !== undefined) {
       payload.error = errorVal;

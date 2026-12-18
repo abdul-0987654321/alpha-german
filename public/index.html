@@ -99,6 +99,15 @@
 
             <div id="canvaPanel" class="canva-panel">
               <div class="field">
+                <label class="field-label" for="canvaTemplateSelect" data-i18n="canvaTemplateLabel">Canva-Vorlage auswählen</label>
+                <div class="template-picker-wrap">
+                  <img id="canvaTemplateThumb" class="template-thumb-mini" src="" alt="" />
+                  <select id="canvaTemplateSelect" class="input">
+                    <option value="EAHd_QML3bk">Standard-Vorlage (EAHd_QML3bk)</option>
+                  </select>
+                </div>
+              </div>
+              <div class="field">
                 <label class="field-label" for="canvaPhotoInput" data-i18n="canvaPhotoLabel">Foto für die Vorlage (optional, falls oben noch kein Foto gewählt wurde)</label>
                 <input id="canvaPhotoInput" type="file" accept="image/*" class="input" />
               </div>
@@ -281,9 +290,15 @@
     <section id="tab-verlauf" class="tab-panel">
       <div class="section-head">
         <h2 data-i18n="historyHeading">Geplant &amp; Verlauf</h2>
-        <button type="button" id="refreshPostsBtn" class="btn btn-secondary" data-i18n="refreshBtn">
-          Aktualisieren
-        </button>
+        <div class="section-head-actions">
+          <span class="auto-refresh-note">
+            <span class="auto-refresh-dot"></span>
+            <span data-i18n="autoRefreshNote">Live-Abgleich alle 10 Sek.</span>
+          </span>
+          <button type="button" id="refreshPostsBtn" class="btn btn-secondary" data-i18n="refreshBtn">
+            Aktualisieren
+          </button>
+        </div>
       </div>
       <div id="postsList" class="posts-list"></div>
     </section>
@@ -356,6 +371,19 @@
               <span id="storageStatusPill" class="pill-dot disconnected">Wird geprüft</span>
             </div>
             <p id="storageStatusDetail" class="status-detail" style="margin-top: 10px;">
+              Status wird geladen…
+            </p>
+          </div>
+        </div>
+
+        <!-- Admin E-Mail-Benachrichtigungen -->
+        <div class="status-card">
+          <div>
+            <div class="status-card-head">
+              <h3 data-i18n="alertsHeading">E-Mail-Benachrichtigung</h3>
+              <span id="alertsStatusPill" class="pill-dot disconnected">Wird geprüft</span>
+            </div>
+            <p id="alertsStatusDetail" class="status-detail" style="margin-top: 10px;">
               Status wird geladen…
             </p>
           </div>

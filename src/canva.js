@@ -286,18 +286,63 @@ async function uploadImageAssetToCanva(imageBuffer, filename = 'alpha-kosmetik.j
   return assetId;
 }
 
+export async function listBrandTemplates() {
+  if (!isCanvaConfigured()) {
+    return { configured: false, connected: false, templates: [] };
+  }
+
+  await getValidCanvaAccessToken();
+  const res = await canvaApiRequest('/brand-templates?dataset=non_empty');
+  let items = Array.isArray(res.items) ? res.items : [];
+
+  // Fallback without dataset filter if none returned with dataset=non_empty
+  if (items.length === 0) {
+    const allRes = await canvaApiRequest('/brand-templates');
+    items = Array.isArray(allRes.items) ? allRes.items : [];
+  }
+
+  const templates = items.map((item) => ({
+    id: item.id,
+    title: item.title || item.id,
+    thumbnailUrl: item.thumbnail?.url || '',
+    viewUrl: item.view_url || '',
+  }));
+
+  return {
+    configured: true,
+    connected: true,
+    defaultTemplateId: config.canva.brandTemplateId,
+    templates,
+  };
+}
+
+async function getBrandTemplateDataset(brandTemplateId) {
+  try {
+    const res = await canvaApiRequest(
+      `/brand-templates/${encodeURIComponent(brandTemplateId)}/dataset`
+    );
+    return res.dataset || null;
+  } catch (err) {
+    console.warn(`[Canva] Dataset lookup skipped for ${brandTemplateId}:`, err.message);
+    return null;
+  }
+}
+
 export async function generateCanvaDesign({
   imageBuffer,
   filename,
   imageUrl,
   title = '',
   subtitle = '',
+  brandTemplateId = '',
 }) {
   if (!isCanvaConfigured()) {
     const err = new Error('Canva ist noch nicht auf dem Server eingerichtet.');
     err.status = 400;
     throw err;
   }
+
+  const targetTemplateId = String(brandTemplateId || '').trim() || config.canva.brandTemplateId;
 
   // Ensure user is connected before doing extra work
   await getValidCanvaAccessToken();
@@ -314,30 +359,49 @@ export async function generateCanvaDesign({
     bufferToUpload = Buffer.from(arr);
   }
 
-  const datasetData = {};
-
-  if (bufferToUpload && bufferToUpload.length > 0) {
-    const assetId = await uploadImageAssetToCanva(bufferToUpload, effectiveFilename);
-    datasetData.image = {
-      type: 'image',
-      asset_id: assetId,
-    };
-  }
+  const [datasetSchema, assetId] = await Promise.all([
+    getBrandTemplateDataset(targetTemplateId),
+    bufferToUpload && bufferToUpload.length > 0
+      ? uploadImageAssetToCanva(bufferToUpload, effectiveFilename)
+      : Promise.resolve(''),
+  ]);
 
   const cleanTitle = String(title || '').trim();
   const cleanSubtitle = String(subtitle || '').trim();
+  const datasetData = {};
 
-  if (cleanTitle) {
-    datasetData.title = {
-      type: 'text',
-      text: cleanTitle,
-    };
-  }
-  if (cleanSubtitle) {
-    datasetData.subtitle = {
-      type: 'text',
-      text: cleanSubtitle,
-    };
+  if (datasetSchema && typeof datasetSchema === 'object') {
+    const entries = Object.entries(datasetSchema);
+    const imageKeys = entries.filter(([, v]) => v?.type === 'image').map(([k]) => k);
+    const textKeys = entries.filter(([, v]) => v?.type === 'text').map(([k]) => k);
+
+    if (assetId && imageKeys.length > 0) {
+      const imgKey = imageKeys.includes('image') ? 'image' : imageKeys[0];
+      datasetData[imgKey] = { type: 'image', asset_id: assetId };
+    }
+
+    const titleKey = textKeys.includes('title') ? 'title' : textKeys[0];
+    const remainingTextKeys = textKeys.filter((k) => k !== titleKey);
+    const subtitleKey = remainingTextKeys.includes('subtitle')
+      ? 'subtitle'
+      : remainingTextKeys[0];
+
+    if (cleanTitle && titleKey) {
+      datasetData[titleKey] = { type: 'text', text: cleanTitle };
+    }
+    if (cleanSubtitle && subtitleKey) {
+      datasetData[subtitleKey] = { type: 'text', text: cleanSubtitle };
+    }
+  } else {
+    if (assetId) {
+      datasetData.image = { type: 'image', asset_id: assetId };
+    }
+    if (cleanTitle) {
+      datasetData.title = { type: 'text', text: cleanTitle };
+    }
+    if (cleanSubtitle) {
+      datasetData.subtitle = { type: 'text', text: cleanSubtitle };
+    }
   }
 
   if (Object.keys(datasetData).length === 0) {
@@ -351,7 +415,7 @@ export async function generateCanvaDesign({
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      brand_template_id: config.canva.brandTemplateId,
+      brand_template_id: targetTemplateId,
       data: datasetData,
     }),
   });

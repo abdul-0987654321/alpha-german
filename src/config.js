@@ -87,8 +87,12 @@ export const config = {
     secret: cleanEnvValue(process.env.GOOGLE_SHEET_SECRET),
   },
   alerts: {
-    resendApiKey: process.env.RESEND_API_KEY || '',
-    emailTo: process.env.ALERT_EMAIL_TO || '',
+    resendApiKey: cleanEnvValue(process.env.RESEND_API_KEY),
+    smtpHost: cleanEnvValue(process.env.SMTP_HOST) || 'smtp.gmail.com',
+    smtpPort: Number(process.env.SMTP_PORT) || 465,
+    smtpUser: cleanEnvValue(process.env.SMTP_USER),
+    smtpPass: cleanEnvValue(process.env.SMTP_PASS),
+    emailTo: cleanEnvValue(process.env.ALERT_EMAIL_TO || process.env.ADMIN_EMAIL),
   },
 };
 
@@ -195,12 +199,16 @@ export function logStartupDiagnostics() {
         : 'Lokaler JSON-Fallback (nur Entwicklung)'
     )
   );
+  const hasEmailAlerts = Boolean(
+    config.alerts.emailTo &&
+      (config.alerts.resendApiKey || (config.alerts.smtpUser && config.alerts.smtpPass))
+  );
   console.log(
     status(
-      Boolean(config.alerts.resendApiKey && config.alerts.emailTo),
-      'Fehler-E-Mail',
-      config.alerts.resendApiKey && config.alerts.emailTo
-        ? `Resend aktiv -> ${config.alerts.emailTo}`
+      hasEmailAlerts,
+      'Admin-E-Mail',
+      hasEmailAlerts
+        ? `${config.alerts.smtpUser ? 'SMTP' : 'Resend'} aktiv -> ${config.alerts.emailTo}`
         : 'Optional deaktiviert'
     )
   );

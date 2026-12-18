@@ -36,18 +36,23 @@ import {
   createPresignedUpload,
   getAccounts,
   createPostOnZernio,
+  getPostFromZernio,
+  extractPlatformLinks,
+  extractZernioError,
   deletePostOnZernio,
   verifyWebhookSignature,
   isDuplicateWebhookEvent,
   markWebhookEventProcessed,
   sendFailureAlertEmail,
 } from './src/zernio.js';
+import { sendAdminPostNotification, isEmailAlertsConfigured } from './src/notify.js';
 import {
   isCanvaConfigured,
   createPkcePair,
   buildAuthorizeUrl,
   exchangeAuthorizationCode,
   getCanvaStatus,
+  listBrandTemplates,
   disconnectCanva,
   generateCanvaDesign,
   getCachedExportPreview,
@@ -143,24 +148,29 @@ app.post('/webhooks/zernio', express.raw({ type: 'application/json' }), async (r
     const errorMessage =
       newStatus === 'published'
         ? ''
-        : postPayload.error ||
-          postPayload.errorMessage ||
-          payload.error ||
+        : extractZernioError(postPayload) ||
           (newStatus === 'partial'
             ? 'Beitrag wurde nur auf einem Teil der Plattformen veröffentlicht.'
             : 'Veröffentlichung fehlgeschlagen.');
 
+    const incomingLinks = extractPlatformLinks(postPayload);
+    const mergedLinks = {
+      ...(existing.platformLinks || {}),
+      ...incomingLinks,
+    };
+
     const updated = await updatePost(existing.id, {
       status: newStatus,
+      platformLinks: mergedLinks,
+      ...(newStatus === 'published' ? { publishedAt: postPayload.publishedAt || new Date().toISOString() } : {}),
       errorMessage: typeof errorMessage === 'string' ? errorMessage : JSON.stringify(errorMessage),
     });
 
-    if (newStatus === 'failed' || newStatus === 'partial') {
-      await sendFailureAlertEmail({
-        post: updated || existing,
-        errorMessage,
-      });
-    }
+    await sendAdminPostNotification({
+      post: updated || { ...existing, status: newStatus, platformLinks: mergedLinks },
+      eventKind: newStatus,
+      errorMessage,
+    });
   } catch (err) {
     console.error('Fehler beim Verarbeiten des Zernio-Webhooks:', err.message);
   }
@@ -220,7 +230,7 @@ app.get('/api/status', async (req, res) => {
       },
       storage,
       alerts: {
-        configured: Boolean(config.alerts.resendApiKey && config.alerts.emailTo),
+        configured: isEmailAlertsConfigured(),
       },
     });
   } catch (err) {
@@ -267,11 +277,76 @@ app.get('/api/accounts', async (req, res) => {
   }
 });
 
-// List Posts (Geplant & Verlauf)
+// List Posts (Geplant & Verlauf) with live Zernio status + platformLinks sync
+async function syncPendingPostsWithZernio(posts) {
+  if (!config.zernio.apiKey) return posts;
+
+  const toSync = posts
+    .filter((p) => {
+      if (!p.zernioPostId) return false;
+      if (p.status === 'scheduled') return true;
+      if (p.status === 'published' || p.status === 'partial') {
+        const expected = Array.isArray(p.platforms) ? p.platforms : [];
+        const links = p.platformLinks || {};
+        return expected.some((plat) => !links[plat]);
+      }
+      return false;
+    })
+    .slice(0, 12);
+
+  if (toSync.length === 0) return posts;
+
+  const updatesById = new Map();
+  await Promise.all(
+    toSync.map(async (post) => {
+      try {
+        const live = await getPostFromZernio(post.zernioPostId);
+        if (!live) return;
+
+        const mergedLinks = {
+          ...(post.platformLinks || {}),
+          ...(live.platformLinks || {}),
+        };
+        const linksChanged =
+          JSON.stringify(mergedLinks) !== JSON.stringify(post.platformLinks || {});
+        const statusChanged = live.status !== post.status;
+        const errorChanged = (live.errorMessage || '') !== (post.errorMessage || '');
+
+        if (!statusChanged && !linksChanged && !errorChanged) return;
+
+        const updated = await updatePost(post.id, {
+          status: live.status,
+          platformLinks: mergedLinks,
+          errorMessage: live.status === 'published' ? '' : live.errorMessage || post.errorMessage,
+          ...(live.status === 'published' && !post.publishedAt
+            ? { publishedAt: live.publishedAt || new Date().toISOString() }
+            : {}),
+        });
+
+        if (updated) {
+          updatesById.set(post.id, updated);
+          if (statusChanged && ['published', 'partial', 'failed'].includes(live.status)) {
+            sendAdminPostNotification({
+              post: updated,
+              eventKind: live.status,
+              errorMessage: updated.errorMessage,
+            }).catch(() => {});
+          }
+        }
+      } catch (err) {
+        console.warn(`[Zernio Sync] Post ${post.id} sync skipped:`, err.message);
+      }
+    })
+  );
+
+  return posts.map((p) => updatesById.get(p.id) || p);
+}
+
 app.get('/api/posts', async (req, res) => {
   try {
     const posts = await listPosts();
-    res.json({ posts });
+    const synced = await syncPendingPostsWithZernio(posts);
+    res.json({ posts: synced });
   } catch (err) {
     res.status(500).json({
       error: `Beiträge konnten nicht geladen werden: ${err.message}`,
@@ -335,16 +410,22 @@ app.post('/api/posts', async (req, res) => {
       mediaUrl,
       mediaType,
       platforms,
+      platformLinks: zernioRes.platformLinks || {},
       scheduledFor: publishNow ? '' : scheduledFor,
       canvaDesignId,
     });
+
+    sendAdminPostNotification({
+      post: saved,
+      eventKind: mappedStatus === 'scheduled' ? 'scheduled' : mappedStatus,
+    }).catch(() => {});
 
     return res.status(201).json({ post: saved });
   } catch (err) {
     // Save failed attempt to history (except 409 duplicate-prevention warning so user can tweak text)
     if (err.status !== 409) {
       try {
-        await createPost({
+        const failedPost = await createPost({
           status: 'failed',
           caption: trimmedCaption,
           mediaUrl,
@@ -354,6 +435,11 @@ app.post('/api/posts', async (req, res) => {
           errorMessage: err.message,
           canvaDesignId,
         });
+        sendAdminPostNotification({
+          post: failedPost,
+          eventKind: 'failed',
+          errorMessage: err.message,
+        }).catch(() => {});
       } catch (storeErr) {
         console.error('Fehler beim Speichern des fehlgeschlagenen Beitrags:', storeErr.message);
       }
@@ -393,9 +479,18 @@ app.post('/api/posts/:id/retry', async (req, res) => {
     const updated = await updatePost(existing.id, {
       zernioPostId: zernioRes.zernioPostId,
       status: mappedStatus,
+      platformLinks: {
+        ...(existing.platformLinks || {}),
+        ...(zernioRes.platformLinks || {}),
+      },
       errorMessage: '',
       scheduledFor: publishNow ? '' : existing.scheduledFor,
     });
+
+    sendAdminPostNotification({
+      post: updated,
+      eventKind: mappedStatus === 'scheduled' ? 'scheduled' : mappedStatus,
+    }).catch(() => {});
 
     return res.json({ post: updated });
   } catch (err) {
@@ -539,11 +634,24 @@ app.post('/api/canva/disconnect', async (req, res) => {
   }
 });
 
+app.get('/api/canva/templates', async (req, res) => {
+  try {
+    const result = await listBrandTemplates();
+    res.json(result);
+  } catch (err) {
+    res.status(err.status || 500).json({
+      error: err.message || 'Canva-Vorlagen konnten nicht geladen werden.',
+      code: err.code || undefined,
+    });
+  }
+});
+
 app.post('/api/canva/generate', upload.single('file'), async (req, res) => {
   try {
     const title = req.body?.title || '';
     const subtitle = req.body?.subtitle || '';
     const imageUrl = req.body?.imageUrl || '';
+    const brandTemplateId = req.body?.brandTemplateId || '';
 
     const result = await generateCanvaDesign({
       imageBuffer: req.file?.buffer || null,
@@ -551,6 +659,7 @@ app.post('/api/canva/generate', upload.single('file'), async (req, res) => {
       imageUrl,
       title,
       subtitle,
+      brandTemplateId,
     });
 
     res.json(result);
