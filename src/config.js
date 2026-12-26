@@ -92,6 +92,11 @@ export const config = {
     emailFromName: cleanEnvValue(process.env.EMAIL_FROM_NAME) || 'Alpha Kosmetik',
     dailyLimit: Math.max(1, Number(process.env.DAILY_EMAIL_LIMIT) || 300),
     alertEmailTo: cleanEnvValue(process.env.ALERT_EMAIL_TO || process.env.ADMIN_EMAIL),
+    campaignTestEmail: cleanEnvValue(process.env.CAMPAIGN_TEST_EMAIL),
+    campaignTestCount: Math.min(
+      300,
+      Math.max(1, Number(process.env.CAMPAIGN_TEST_COUNT) || 30)
+    ),
   },
 };
 
@@ -199,12 +204,15 @@ export function logStartupDiagnostics() {
     )
   );
   const hasBrevo = Boolean(config.email.brevoApiKey);
+  const testModeNote = config.email.campaignTestEmail
+    ? ` | TEST-MODUS: ${config.email.campaignTestCount}x -> ${config.email.campaignTestEmail}`
+    : '';
   console.log(
     status(
       hasBrevo,
       'Brevo E-Mail',
       hasBrevo
-        ? `Absender ${config.email.emailFrom} | Limit ${config.email.dailyLimit}/Tag${config.email.alertEmailTo ? ` | Alerts -> ${config.email.alertEmailTo}` : ''}`
+        ? `Absender ${config.email.emailFrom} | Limit ${config.email.dailyLimit}/Tag${config.email.alertEmailTo ? ` | Alerts -> ${config.email.alertEmailTo}` : ''}${testModeNote}`
         : 'BREVO_API_KEY fehlt'
     )
   );

@@ -1656,6 +1656,8 @@ logoutBtn.addEventListener('click', async () => {
 // Tab 3: E-Mail Kampagnen & Abonnenten (Brevo 300/Tag Auto-Batch)
 // ---------------------------------------------------------------------------
 const emailDailyLimitBadge = document.getElementById('emailDailyLimitBadge');
+const emailTestModeBanner = document.getElementById('emailTestModeBanner');
+const emailTestModeText = document.getElementById('emailTestModeText');
 const refreshEmailTabBtn = document.getElementById('refreshEmailTabBtn');
 const emailSubjectInput = document.getElementById('emailSubjectInput');
 const generateEmailAiBtn = document.getElementById('generateEmailAiBtn');
@@ -1818,6 +1820,18 @@ async function loadCampaigns({ silent = false } = {}) {
     const campaigns = data.campaigns || [];
     if (emailDailyLimitBadge && data.dailyStats) {
       emailDailyLimitBadge.textContent = `Brevo: ${data.dailyStats.usedToday} / ${data.dailyStats.limit}`;
+    }
+    if (emailTestModeBanner && emailTestModeText) {
+      if (data.testMode?.enabled) {
+        emailTestModeBanner.classList.add('visible');
+        emailTestModeText.textContent =
+          state.lang === 'en'
+            ? `Test Mode active: Campaigns send ${data.testMode.count} test emails to ${data.testMode.email} (702 real clients will NOT be emailed).`
+            : `Test-Modus aktiv: Kampagnen senden ${data.testMode.count} Test-E-Mails an ${data.testMode.email} (echte 702 Kontakte werden NICHT angeschrieben).`;
+      } else {
+        emailTestModeBanner.classList.remove('visible');
+        emailTestModeText.textContent = '';
+      }
     }
 
     if (campaigns.length === 0) {

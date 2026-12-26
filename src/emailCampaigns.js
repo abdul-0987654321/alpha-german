@@ -247,6 +247,21 @@ function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+export function getCampaignRecipients(subscribers = []) {
+  if (config.email.campaignTestEmail) {
+    const testEmail = config.email.campaignTestEmail;
+    const count = config.email.campaignTestCount || 30;
+    return Array.from({ length: count }, (_, idx) => ({
+      email: testEmail,
+      name: `Test #${idx + 1}`,
+      status: 'active',
+    }));
+  }
+  return (subscribers || [])
+    .filter((s) => s.status === 'active')
+    .sort((a, b) => a.email.localeCompare(b.email));
+}
+
 export async function processDueEmailCampaigns({ targetCampaignId = '' } = {}) {
   if (!isBrevoConfigured()) {
     return { skipped: true, reason: 'BREVO_API_KEY missing' };
@@ -263,9 +278,8 @@ export async function processDueEmailCampaigns({ targetCampaignId = '' } = {}) {
       listSubscribers(),
     ]);
 
-    const activeSubscribers = subscribers
-      .filter((s) => s.status === 'active')
-      .sort((a, b) => a.email.localeCompare(b.email));
+    const activeSubscribers = getCampaignRecipients(subscribers);
+    const isTestCampaignMode = Boolean(config.email.campaignTestEmail);
 
     const stats = getTodayDailyStats(campaigns);
     let remainingDailyBudget = stats.remainingToday;
@@ -321,7 +335,12 @@ export async function processDueEmailCampaigns({ targetCampaignId = '' } = {}) {
 
       for (let idx = startIndex; idx < endIndex; idx++) {
         const sub = activeSubscribers[idx];
-        const unsubUrl = buildUnsubscribeUrl(sub.email);
+        const unsubUrl = buildUnsubscribeUrl(
+          isTestCampaignMode ? 'test-preview@alpha-kosmetik.ch' : sub.email
+        );
+        const subjectLine = isTestCampaignMode
+          ? `[TEST ${idx + 1}/${activeSubscribers.length}] ${campaign.subject}`
+          : campaign.subject;
         const htmlContent = buildBrandedEmailHtml({
           heading: campaign.subject,
           bodyHtml: formatCampaignBodyHtml(campaign.body, sub.name),
@@ -332,7 +351,7 @@ export async function processDueEmailCampaigns({ targetCampaignId = '' } = {}) {
           await sendBrevoEmail({
             toEmail: sub.email,
             toName: sub.name,
-            subject: campaign.subject,
+            subject: subjectLine,
             htmlContent,
             textContent: campaign.body,
             headers: {

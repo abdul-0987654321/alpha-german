@@ -63,6 +63,7 @@ import {
   seedSubscribersFromCsv,
   parseSubscriberCsvText,
   isValidImportEmail,
+  getCampaignRecipients,
   sendCampaignTestEmail,
   getTodayDailyStats,
   processDueEmailCampaigns,
@@ -848,7 +849,7 @@ app.get('/api/email/subscribers', async (req, res) => {
   try {
     await seedSubscribersFromCsv();
     const subscribers = await listSubscribers();
-    const activeCount = subscribers.filter((s) => s.status === 'active').length;
+    const activeCount = getCampaignRecipients(subscribers).length;
     const unsubscribedCount = subscribers.filter((s) => s.status === 'unsubscribed').length;
     res.json({
       subscribers,
@@ -944,6 +945,13 @@ app.get('/api/email/campaigns', async (req, res) => {
       activeSubscribersCount: activeCount,
       brevoConfigured: isBrevoConfigured(),
       defaultAlertEmail: config.email.alertEmailTo || '',
+      testMode: config.email.campaignTestEmail
+        ? {
+            enabled: true,
+            email: config.email.campaignTestEmail,
+            count: config.email.campaignTestCount,
+          }
+        : { enabled: false },
     });
   } catch (err) {
     res.status(500).json({
@@ -999,7 +1007,7 @@ app.post('/api/email/campaigns', async (req, res) => {
 
     await seedSubscribersFromCsv();
     const subscribers = await listSubscribers();
-    const activeCount = subscribers.filter((s) => s.status === 'active').length;
+    const activeCount = getCampaignRecipients(subscribers).length;
 
     const campaign = await createCampaign({
       subject,
