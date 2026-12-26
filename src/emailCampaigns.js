@@ -321,10 +321,11 @@ export async function processDueEmailCampaigns({ targetCampaignId = '' } = {}) {
 
       for (let idx = startIndex; idx < endIndex; idx++) {
         const sub = activeSubscribers[idx];
+        const unsubUrl = buildUnsubscribeUrl(sub.email);
         const htmlContent = buildBrandedEmailHtml({
           heading: campaign.subject,
           bodyHtml: formatCampaignBodyHtml(campaign.body, sub.name),
-          unsubscribeUrl: buildUnsubscribeUrl(sub.email),
+          unsubscribeUrl: unsubUrl,
         });
 
         try {
@@ -334,6 +335,9 @@ export async function processDueEmailCampaigns({ targetCampaignId = '' } = {}) {
             subject: campaign.subject,
             htmlContent,
             textContent: campaign.body,
+            headers: {
+              'List-Unsubscribe': `<${unsubUrl}>`,
+            },
           });
           sentCount += 1;
           campaignDailySent += 1;
@@ -376,6 +380,28 @@ export async function processDueEmailCampaigns({ targetCampaignId = '' } = {}) {
         daily_sent_count: campaignDailySent,
         daily_sent_date: stats.date,
       });
+
+      // Notify ALERT_EMAIL_TO when a batch/campaign completes so admin has confirmation
+      if (config.email.alertEmailTo && cursor > startIndex) {
+        const remainingTotal = Math.max(0, activeSubscribers.length - cursor);
+        const summarySubject = isComplete
+          ? `Alpha Kosmetik: Newsletter komplett versendet (${sentCount} E-Mails)`
+          : `Alpha Kosmetik: Tages-Versand abgeschlossen (${sentCount} / ${activeSubscribers.length})`;
+        const summaryBody = isComplete
+          ? `<p style="margin:0 0 12px;">Ihre E-Mail-Kampagne <strong>«${escapeHtml(campaign.subject)}»</strong> wurde erfolgreich an alle <strong>${sentCount}</strong> aktiven Kontakte versendet.</p>`
+          : `<p style="margin:0 0 12px;">Für Ihre E-Mail-Kampagne <strong>«${escapeHtml(campaign.subject)}»</strong> wurden heute weitere E-Mails versendet.</p><p style="margin:0 0 12px;"><strong>Stand:</strong> ${sentCount} von ${activeSubscribers.length} gesendet (${remainingTotal} folgen automatisch am nächsten Tag).</p>`;
+        const summaryHtml = buildBrandedEmailHtml({
+          heading: isComplete ? 'Newsletter erfolgreich versendet' : 'Tages-Versand abgeschlossen',
+          bodyHtml: `${summaryBody}<p style="margin:16px 0 0;"><a href="${escapeHtml(config.appBaseUrl || 'https://alpha-german.onrender.com')}" style="background:#2F3337;color:#FFFFFF;padding:11px 18px;border-radius:6px;text-decoration:none;display:inline-block;font-weight:600;">Dashboard öffnen</a></p>`,
+        });
+        sendBrevoEmail({
+          toEmail: config.email.alertEmailTo,
+          subject: summarySubject,
+          htmlContent: summaryHtml,
+        }).catch((err) => {
+          console.warn('[Campaign Summary] Admin confirmation email failed:', err.message);
+        });
+      }
 
       if (remainingDailyBudget <= 0) break;
     }

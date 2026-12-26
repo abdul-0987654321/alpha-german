@@ -131,28 +131,21 @@ const I18N = {
     activeLabel: 'Aktiv',
     emailTabHeading: 'E-Mail-Kampagnen',
     campaignComposeTitle: 'Newsletter verfassen',
-    campaignComposeSub: 'Versand automatisch im Tageslimit (max. 300/Tag über Brevo, Rest folgt automatisch am nächsten Tag).',
+    campaignComposeSub: 'Schreiben Sie Ihre Nachricht, wählen Sie sofort oder später und klicken Sie auf Senden.',
     emailSubjectLabel: 'Betreff',
     emailSubjectPlaceholder: 'z. B. Frühlingsangebote bei Alpha Kosmetik',
     emailAiBtn: 'KI-Text erstellen',
     emailAiGenerating: 'Newsletter wird erstellt…',
     emailBodyLabel: 'Nachricht (formelle «Sie»-Anrede)',
     emailBodyPlaceholder: 'Schreiben Sie Ihre Nachricht an Ihre Kundinnen und Kunden…',
-    emailTestLabel: 'Test-Empfänger (optional, Standard: Admin-E-Mail)',
-    emailTestBtn: 'Test-E-Mail senden',
-    emailScheduleBtn: 'Planen',
+    emailModeNow: 'Jetzt senden',
+    emailModeSchedule: 'Später planen',
     emailSendNowBtn: 'Jetzt senden',
+    emailScheduleBtn: 'Newsletter planen',
     campaignHistoryTitle: 'Kampagnen-Verlauf',
-    campaignHistorySub: 'Live-Fortschritt und automatische Tages-Batches.',
+    campaignHistorySub: 'Übersicht über Ihre gesendeten und geplanten Newsletter.',
     subscribersTitle: 'Abonnenten',
-    subscribersSub: 'Alle aktiven Kontakte erhalten Newsletter mit Abmeldelink.',
-    addSubLabel: 'Einzelnen Kontakt hinzufügen',
-    subEmailPlaceholder: 'E-Mail-Adresse',
-    subNamePlaceholder: 'Name (optional)',
-    addBtn: 'Hinzufügen',
-    importCsvLabel: 'CSV-Datei hochladen oder E-Mails einfügen',
-    subBulkPlaceholder: 'Oder E-Mails / CSV-Zeilen hier einfügen…',
-    importCsvBtn: 'Kontakte importieren (mit Duplikat-Schutz)',
+    subscribersSub: 'Ihre aktiven Kontakte erhalten automatisch einen Abmeldelink am Ende jeder E-Mail.',
     subSearchPlaceholder: 'Abonnenten suchen…',
     subActiveLabel: 'Aktiv',
     subUnsubLabel: 'Abgemeldet',
@@ -302,28 +295,21 @@ const I18N = {
     activeLabel: 'Active',
     emailTabHeading: 'Email Campaigns',
     campaignComposeTitle: 'Compose Newsletter',
-    campaignComposeSub: 'Sends automatically within the daily limit (max 300/day via Brevo; remaining contacts continue next day).',
+    campaignComposeSub: 'Write your message, choose now or later, and click Send.',
     emailSubjectLabel: 'Subject',
     emailSubjectPlaceholder: 'e.g. Spring specials at Alpha Kosmetik',
     emailAiBtn: 'Generate with AI',
     emailAiGenerating: 'Generating newsletter…',
     emailBodyLabel: 'Message (formal German "Sie" tone)',
     emailBodyPlaceholder: 'Write your message to subscribers…',
-    emailTestLabel: 'Test recipient (optional, defaults to Admin email)',
-    emailTestBtn: 'Send Test Email',
-    emailScheduleBtn: 'Schedule',
+    emailModeNow: 'Send Now',
+    emailModeSchedule: 'Schedule Later',
     emailSendNowBtn: 'Send Now',
+    emailScheduleBtn: 'Schedule Newsletter',
     campaignHistoryTitle: 'Campaign History',
-    campaignHistorySub: 'Live sending progress and automatic daily batches.',
+    campaignHistorySub: 'Overview of your sent and scheduled newsletters.',
     subscribersTitle: 'Subscribers',
-    subscribersSub: 'All active subscribers receive campaigns with an unsubscribe link.',
-    addSubLabel: 'Add single subscriber',
-    subEmailPlaceholder: 'Email address',
-    subNamePlaceholder: 'Name (optional)',
-    addBtn: 'Add',
-    importCsvLabel: 'Upload CSV file or paste emails',
-    subBulkPlaceholder: 'Or paste emails / CSV lines here…',
-    importCsvBtn: 'Import Contacts (auto-deduplicated)',
+    subscribersSub: 'Your active contacts automatically receive an unsubscribe link at the bottom of every email.',
     subSearchPlaceholder: 'Search subscribers…',
     subActiveLabel: 'Active',
     subUnsubLabel: 'Unsubscribed',
@@ -360,6 +346,7 @@ const state = {
     rawFile: null,
   },
   mode: 'now', // 'now' | 'schedule'
+  emailMode: 'now', // 'now' | 'schedule'
   submitting: false,
   canvaGenerating: false,
   canvaTemplatesLoaded: false,
@@ -473,12 +460,18 @@ function applyLanguage(lang) {
     submitPostBtn.textContent =
       state.mode === 'schedule' ? t('submitSchedule') : t('submitNow');
   }
+  if (submitEmailCampaignBtn) {
+    submitEmailCampaignBtn.textContent =
+      state.emailMode === 'schedule' ? t('emailScheduleBtn') : t('emailSendNowBtn');
+  }
 
   updatePhoneMediaPreview();
   updatePhoneCaptionPreview();
 
   if (state.activeTab === 'verlauf') {
     loadPosts();
+  } else if (state.activeTab === 'email') {
+    loadEmailTab();
   } else if (state.activeTab === 'einstellungen' && state.lastStatusData) {
     renderStatus(state.lastStatusData);
   }
@@ -1667,24 +1660,42 @@ const refreshEmailTabBtn = document.getElementById('refreshEmailTabBtn');
 const emailSubjectInput = document.getElementById('emailSubjectInput');
 const generateEmailAiBtn = document.getElementById('generateEmailAiBtn');
 const emailBodyInput = document.getElementById('emailBodyInput');
+const emailModeNowBtn = document.getElementById('emailModeNowBtn');
+const emailModeScheduleBtn = document.getElementById('emailModeScheduleBtn');
+const emailScheduleFields = document.getElementById('emailScheduleFields');
 const emailScheduleDateInput = document.getElementById('emailScheduleDateInput');
 const emailScheduleTimeInput = document.getElementById('emailScheduleTimeInput');
-const emailTestAddressInput = document.getElementById('emailTestAddressInput');
-const sendCampaignTestBtn = document.getElementById('sendCampaignTestBtn');
-const scheduleCampaignBtn = document.getElementById('scheduleCampaignBtn');
-const sendCampaignNowBtn = document.getElementById('sendCampaignNowBtn');
+const submitEmailCampaignBtn = document.getElementById('submitEmailCampaignBtn');
 const campaignsList = document.getElementById('campaignsList');
 
 const subActivePill = document.getElementById('subActivePill');
 const subUnsubPill = document.getElementById('subUnsubPill');
-const newSubEmailInput = document.getElementById('newSubEmailInput');
-const newSubNameInput = document.getElementById('newSubNameInput');
-const addSubscriberBtn = document.getElementById('addSubscriberBtn');
-const subCsvFileInput = document.getElementById('subCsvFileInput');
-const subBulkPasteInput = document.getElementById('subBulkPasteInput');
-const importSubscribersBtn = document.getElementById('importSubscribersBtn');
 const subSearchInput = document.getElementById('subSearchInput');
 const subscribersList = document.getElementById('subscribersList');
+
+function setEmailMode(mode) {
+  state.emailMode = mode;
+  if (emailModeNowBtn) {
+    emailModeNowBtn.classList.toggle('active', mode === 'now');
+  }
+  if (emailModeScheduleBtn) {
+    emailModeScheduleBtn.classList.toggle('active', mode === 'schedule');
+  }
+  if (emailScheduleFields) {
+    emailScheduleFields.classList.toggle('visible', mode === 'schedule');
+  }
+  if (submitEmailCampaignBtn) {
+    submitEmailCampaignBtn.textContent =
+      mode === 'schedule' ? t('emailScheduleBtn') : t('emailSendNowBtn');
+  }
+}
+
+if (emailModeNowBtn) {
+  emailModeNowBtn.addEventListener('click', () => setEmailMode('now'));
+}
+if (emailModeScheduleBtn) {
+  emailModeScheduleBtn.addEventListener('click', () => setEmailMode('schedule'));
+}
 
 function startEmailAutoRefresh() {
   if (state.emailRefreshTimer) return;
@@ -1808,9 +1819,6 @@ async function loadCampaigns({ silent = false } = {}) {
     if (emailDailyLimitBadge && data.dailyStats) {
       emailDailyLimitBadge.textContent = `Brevo: ${data.dailyStats.usedToday} / ${data.dailyStats.limit}`;
     }
-    if (emailTestAddressInput && !emailTestAddressInput.value && data.defaultAlertEmail) {
-      emailTestAddressInput.placeholder = data.defaultAlertEmail;
-    }
 
     if (campaigns.length === 0) {
       campaignsList.innerHTML = `<div style="padding:16px;text-align:center;color:var(--text-muted);font-size:13px;">${t('emptyCampaigns')}</div>`;
@@ -1920,31 +1928,6 @@ if (generateEmailAiBtn) {
   });
 }
 
-if (sendCampaignTestBtn) {
-  sendCampaignTestBtn.addEventListener('click', async () => {
-    hideBanner();
-    sendCampaignTestBtn.disabled = true;
-    sendCampaignTestBtn.textContent = t('sendingTestEmail');
-    try {
-      await apiFetch('/api/email/test', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          subject: emailSubjectInput.value.trim(),
-          body: emailBodyInput.value.trim(),
-          testEmail: emailTestAddressInput.value.trim(),
-        }),
-      });
-      showBanner(t('okTestEmail'), 'success');
-    } catch (err) {
-      showBanner(err.message, 'error');
-    } finally {
-      sendCampaignTestBtn.disabled = false;
-      sendCampaignTestBtn.textContent = t('emailTestBtn');
-    }
-  });
-}
-
 async function submitEmailCampaign(mode) {
   hideBanner();
   const subject = emailSubjectInput.value.trim();
@@ -1971,8 +1954,7 @@ async function submitEmailCampaign(mode) {
     }
   }
 
-  sendCampaignNowBtn.disabled = true;
-  scheduleCampaignBtn.disabled = true;
+  submitEmailCampaignBtn.disabled = true;
   try {
     await apiFetch('/api/email/campaigns', {
       method: 'POST',
@@ -1991,82 +1973,10 @@ async function submitEmailCampaign(mode) {
   } catch (err) {
     showBanner(err.message, 'error');
   } finally {
-    sendCampaignNowBtn.disabled = false;
-    scheduleCampaignBtn.disabled = false;
+    submitEmailCampaignBtn.disabled = false;
   }
 }
 
-if (scheduleCampaignBtn) {
-  scheduleCampaignBtn.addEventListener('click', () => submitEmailCampaign('schedule'));
-}
-if (sendCampaignNowBtn) {
-  sendCampaignNowBtn.addEventListener('click', () => submitEmailCampaign('now'));
-}
-
-if (addSubscriberBtn) {
-  addSubscriberBtn.addEventListener('click', async () => {
-    hideBanner();
-    const email = newSubEmailInput.value.trim();
-    const name = newSubNameInput.value.trim();
-    if (!email) return;
-    addSubscriberBtn.disabled = true;
-    try {
-      await apiFetch('/api/email/subscribers', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, name }),
-      });
-      newSubEmailInput.value = '';
-      newSubNameInput.value = '';
-      showBanner(t('okSubAdded'), 'success');
-      loadSubscribers();
-    } catch (err) {
-      showBanner(err.message, 'error');
-    } finally {
-      addSubscriberBtn.disabled = false;
-    }
-  });
-}
-
-if (importSubscribersBtn) {
-  importSubscribersBtn.addEventListener('click', async () => {
-    hideBanner();
-    const file = subCsvFileInput?.files?.[0] || null;
-    const paste = subBulkPasteInput?.value?.trim() || '';
-    if (!file && !paste) return;
-
-    importSubscribersBtn.disabled = true;
-    try {
-      let data;
-      if (file) {
-        const fd = new FormData();
-        fd.append('file', file);
-        const res = await fetch('/api/email/subscribers/import', {
-          method: 'POST',
-          body: fd,
-        });
-        data = await res.json().catch(() => ({}));
-        if (!res.ok) throw new Error(data.error || 'Import failed.');
-      } else {
-        data = await apiFetch('/api/email/subscribers/import', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ csvText: paste }),
-        });
-      }
-      if (subCsvFileInput) subCsvFileInput.value = '';
-      if (subBulkPasteInput) subBulkPasteInput.value = '';
-      showBanner(
-        t('okSubImported')
-          .replace('{added}', String(data.added || 0))
-          .replace('{skipped}', String(data.skipped || 0)),
-        'success'
-      );
-      loadSubscribers();
-    } catch (err) {
-      showBanner(err.message, 'error');
-    } finally {
-      importSubscribersBtn.disabled = false;
-    }
-  });
+if (submitEmailCampaignBtn) {
+  submitEmailCampaignBtn.addEventListener('click', () => submitEmailCampaign(state.emailMode));
 }

@@ -1340,11 +1340,19 @@ select {
 }
 
 /* Responsive */
-@media (max-width: 1120px) {
+@media (max-width: 1200px) {
   .topbar-inner {
+    flex-direction: column;
+    align-items: stretch;
     gap: 12px;
   }
 
+  .topbar-controls {
+    justify-content: space-between;
+  }
+}
+
+@media (max-width: 1120px) {
   .composer-grid {
     grid-template-columns: minmax(0, 1.15fr) minmax(290px, 0.85fr);
     gap: 20px;
@@ -1352,21 +1360,16 @@ select {
 }
 
 @media (max-width: 1024px) {
-  .topbar-inner {
-    flex-direction: column;
-    align-items: stretch;
-  }
-
-  .topbar-controls {
-    justify-content: space-between;
-  }
-
   .composer-grid {
     grid-template-columns: 1fr;
   }
 
   .preview-column {
     position: static;
+  }
+
+  .email-grid {
+    grid-template-columns: 1fr;
   }
 }
 
@@ -1377,6 +1380,16 @@ select {
 
   .card {
     padding: 18px;
+  }
+
+  .section-head {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .section-head-actions {
+    width: 100%;
+    justify-content: space-between;
   }
 
   .post-item {
@@ -1392,6 +1405,10 @@ select {
 }
 
 @media (max-width: 640px) {
+  .topbar-inner {
+    padding: 10px 14px;
+  }
+
   .topbar-controls {
     flex-direction: column;
     align-items: stretch;
@@ -1400,14 +1417,20 @@ select {
 
   .nav-tabs {
     width: 100%;
-    justify-content: space-between;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+    border-radius: 14px;
+    padding: 6px;
+    overflow: visible;
   }
 
   .nav-tab {
-    flex: 1;
     text-align: center;
-    padding: 8px 10px;
+    padding: 9px 8px;
     font-size: 13px;
+    white-space: normal;
+    line-height: 1.25;
   }
 
   .lang-switch {
@@ -1434,6 +1457,20 @@ select {
   .schedule-fields,
   .platform-checks {
     grid-template-columns: 1fr;
+  }
+
+  .btn-row {
+    flex-direction: column;
+  }
+
+  .subscriber-row {
+    flex-wrap: wrap;
+    align-items: flex-start;
+  }
+
+  .subscriber-actions {
+    width: 100%;
+    justify-content: flex-end;
   }
 
   .phone-frame {

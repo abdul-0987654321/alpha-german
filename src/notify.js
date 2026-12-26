@@ -110,6 +110,7 @@ export async function sendBrevoEmail({
   subject,
   htmlContent,
   textContent = '',
+  headers = null,
 }) {
   if (!config.email.brevoApiKey) {
     const err = new Error('Brevo ist noch nicht konfiguriert (BREVO_API_KEY fehlt).');
@@ -136,6 +137,7 @@ export async function sendBrevoEmail({
     subject: String(subject || 'Alpha Kosmetik'),
     htmlContent,
     ...(textContent ? { textContent } : {}),
+    ...(headers && typeof headers === 'object' ? { headers } : {}),
   };
 
   const res = await fetch('https://api.brevo.com/v3/smtp/email', {
