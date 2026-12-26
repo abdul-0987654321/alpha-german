@@ -12,19 +12,21 @@ const I18N = {
     dropzoneHint: 'Unterstützt JPG, PNG sowie MP4 / MOV (auch direkt aus CapCut)',
     removeBtn: 'Entfernen',
     orDivider: 'oder',
-    canvaToggleShow: 'Mit Canva-Vorlage gestalten',
-    canvaToggleHide: 'Canva-Bereich ausblenden',
-    canvaTemplateLabel: 'Canva-Vorlage auswählen',
-    canvaDefaultTemplate: 'Standard-Vorlage (EAHd_QML3bk)',
+    canvaToggleShow: 'Mit Vorlage gestalten (Studio & Canva)',
+    canvaToggleHide: 'Vorlagen-Bereich ausblenden',
+    canvaTemplateLabel: 'Vorlage auswählen',
+    builtInGroupLabel: 'Alpha Studio Vorlagen (1080×1080)',
+    canvaGroupLabel: 'Canva Pro Vorlagen',
+    canvaDefaultTemplate: 'Canva Standard-Vorlage (EAHd_QML3bk)',
     canvaLoadingTemplates: 'Vorlagen werden geladen…',
     canvaPhotoLabel: 'Foto für die Vorlage (optional, falls oben noch kein Foto gewählt wurde)',
     canvaTitleLabel: 'Titel auf dem Bild',
     canvaTitlePlaceholder: 'z. B. PowerShape 3MAX+',
     canvaSubtitleLabel: 'Untertitel auf dem Bild',
     canvaSubtitlePlaceholder: 'z. B. Straffe Haut & weniger Cellulite',
-    canvaGenerateBtn: 'Canva-Bild jetzt erstellen',
-    canvaGeneratingBtn: 'Canva-Bild wird gestaltet… (ca. 10 Sek.)',
-    canvaPreviewCaption: 'Ihre fertige Canva-Vorlage:',
+    canvaGenerateBtn: 'Vorlage jetzt erstellen',
+    canvaGeneratingBtn: 'Design wird erstellt…',
+    canvaPreviewCaption: 'Ihre fertige Vorlage (1080×1080):',
     step2Title: 'Text & Hashtags',
     step2Subtitle: 'Wählen Sie eine Behandlung für einen passenden Text im stilvollen «Sie»-Ton.',
     noteLabel: 'Kurze Notiz (optional)',
@@ -68,7 +70,7 @@ const I18N = {
     badgeCanva: 'Canva',
     errInvalidFile: 'Bitte wählen Sie eine Bilddatei (JPG, PNG) oder ein Video (MP4, MOV).',
     errCanvaNeedInput: 'Bitte wählen Sie ein Foto oder geben Sie einen Titel für Ihre Canva-Vorlage ein.',
-    okCanvaCreated: 'Ihre Canva-Vorlage wurde erfolgreich erstellt und in der Vorschau geladen.',
+    okCanvaCreated: 'Ihre Vorlage wurde erfolgreich erstellt und in der Vorschau geladen.',
     okCanvaConnected: 'Canva Pro wurde erfolgreich verbunden!',
     okCanvaDisconnected: 'Canva-Verbindung wurde getrennt.',
     confirmCanvaDisconnect: 'Möchten Sie die Verbindung zu Canva trennen?',
@@ -138,19 +140,21 @@ const I18N = {
     dropzoneHint: 'Supports JPG, PNG as well as MP4 / MOV (including CapCut exports)',
     removeBtn: 'Remove',
     orDivider: 'or',
-    canvaToggleShow: 'Design with Canva Template',
-    canvaToggleHide: 'Hide Canva Designer',
-    canvaTemplateLabel: 'Select Canva template',
-    canvaDefaultTemplate: 'Default Template (EAHd_QML3bk)',
+    canvaToggleShow: 'Design with Template (Studio & Canva)',
+    canvaToggleHide: 'Hide Template Designer',
+    canvaTemplateLabel: 'Select template',
+    builtInGroupLabel: 'Alpha Studio Templates (1080×1080)',
+    canvaGroupLabel: 'Canva Pro Templates',
+    canvaDefaultTemplate: 'Canva Default Template (EAHd_QML3bk)',
     canvaLoadingTemplates: 'Loading templates…',
     canvaPhotoLabel: 'Photo for template (optional if already uploaded above)',
     canvaTitleLabel: 'Title on image',
     canvaTitlePlaceholder: 'e.g. PowerShape 3MAX+',
     canvaSubtitleLabel: 'Subtitle on image',
     canvaSubtitlePlaceholder: 'e.g. Smooth skin & body contouring',
-    canvaGenerateBtn: 'Generate Canva Image',
-    canvaGeneratingBtn: 'Creating Canva design… (approx. 10s)',
-    canvaPreviewCaption: 'Your generated Canva template:',
+    canvaGenerateBtn: 'Generate Template Image',
+    canvaGeneratingBtn: 'Creating design…',
+    canvaPreviewCaption: 'Your generated template (1080×1080):',
     step2Title: 'Caption & Hashtags',
     step2Subtitle: 'Pick a treatment to generate a polished German ("Sie") salon caption.',
     noteLabel: 'Short note (optional)',
@@ -194,7 +198,7 @@ const I18N = {
     badgeCanva: 'Canva',
     errInvalidFile: 'Please select an image file (JPG, PNG) or a video (MP4, MOV).',
     errCanvaNeedInput: 'Please choose a photo or enter a title for your Canva template.',
-    okCanvaCreated: 'Your Canva template was created and loaded into the preview.',
+    okCanvaCreated: 'Your template image was created and loaded into the preview.',
     okCanvaConnected: 'Canva Pro connected successfully!',
     okCanvaDisconnected: 'Canva connection disconnected.',
     confirmCanvaDisconnect: 'Do you want to disconnect Canva?',
@@ -274,6 +278,12 @@ const state = {
   canvaGenerating: false,
   canvaTemplatesLoaded: false,
   canvaTemplates: [],
+  builtInTemplates: [
+    { id: 'builtin:8', name: 'Vorlage 8 – Zitat & Review' },
+    { id: 'builtin:1', name: 'Vorlage 1 – Minimaler Rahmen' },
+    { id: 'builtin:9', name: 'Vorlage 9 – Magazin-Stil' },
+    { id: 'builtin:3', name: 'Vorlage 3 – Dunkler Luxus (Graphit)' },
+  ],
   autoRefreshTimer: null,
   lastStatusData: null,
 };
@@ -384,6 +394,7 @@ function applyLanguage(lang) {
   } else if (state.activeTab === 'einstellungen' && state.lastStatusData) {
     renderStatus(state.lastStatusData);
   }
+  renderTemplateOptions();
 }
 
 langBtns.forEach((btn) => {
@@ -770,7 +781,7 @@ dropzone.addEventListener('drop', (e) => {
 });
 
 // ---------------------------------------------------------------------------
-// Step 1b: Canva Brand Template Generator
+// Step 1b: Built-in Alpha Studio & Canva Brand Template Generator
 // ---------------------------------------------------------------------------
 function updateTemplateThumb() {
   const selectedId = canvaTemplateSelect.value;
@@ -785,32 +796,70 @@ function updateTemplateThumb() {
   }
 }
 
+function renderTemplateOptions(preferredId = '') {
+  if (!canvaTemplateSelect) return;
+  const prevVal = preferredId || canvaTemplateSelect.value || 'builtin:8';
+
+  canvaTemplateSelect.innerHTML = '';
+
+  const builtInGroup = document.createElement('optgroup');
+  builtInGroup.label = t('builtInGroupLabel');
+  for (const tpl of state.builtInTemplates) {
+    const opt = document.createElement('option');
+    opt.value = tpl.id;
+    opt.textContent = tpl.name;
+    builtInGroup.appendChild(opt);
+  }
+  canvaTemplateSelect.appendChild(builtInGroup);
+
+  const canvaGroup = document.createElement('optgroup');
+  canvaGroup.label = t('canvaGroupLabel');
+  if (state.canvaTemplates.length > 0) {
+    for (const tpl of state.canvaTemplates) {
+      const opt = document.createElement('option');
+      opt.value = tpl.id;
+      opt.textContent = tpl.title || tpl.id;
+      canvaGroup.appendChild(opt);
+    }
+  } else {
+    const fallbackOpt = document.createElement('option');
+    fallbackOpt.value = 'EAHd_QML3bk';
+    fallbackOpt.textContent = t('canvaDefaultTemplate');
+    canvaGroup.appendChild(fallbackOpt);
+  }
+  canvaTemplateSelect.appendChild(canvaGroup);
+
+  const allValues = Array.from(canvaTemplateSelect.options).map((o) => o.value);
+  if (allValues.includes(prevVal)) {
+    canvaTemplateSelect.value = prevVal;
+  } else {
+    canvaTemplateSelect.value = 'builtin:8';
+  }
+  updateTemplateThumb();
+}
+
 async function loadCanvaTemplates() {
   if (state.canvaTemplatesLoaded) return;
   try {
-    const prevVal = canvaTemplateSelect.value;
-    const data = await apiFetch('/api/canva/templates');
-    const templates = Array.isArray(data.templates) ? data.templates : [];
-    state.canvaTemplates = templates;
-    state.canvaTemplatesLoaded = true;
+    const [posterRes, canvaRes] = await Promise.allSettled([
+      apiFetch('/api/poster/templates'),
+      apiFetch('/api/canva/templates'),
+    ]);
 
-    if (templates.length > 0) {
-      canvaTemplateSelect.innerHTML = '';
-      for (const tpl of templates) {
-        const opt = document.createElement('option');
-        opt.value = tpl.id;
-        opt.textContent = tpl.title || tpl.id;
-        canvaTemplateSelect.appendChild(opt);
-      }
-      if (templates.some((tpl) => tpl.id === prevVal)) {
-        canvaTemplateSelect.value = prevVal;
-      } else if (data.defaultTemplateId && templates.some((tpl) => tpl.id === data.defaultTemplateId)) {
-        canvaTemplateSelect.value = data.defaultTemplateId;
-      }
-      updateTemplateThumb();
+    if (posterRes.status === 'fulfilled' && Array.isArray(posterRes.value?.templates)) {
+      state.builtInTemplates = posterRes.value.templates.map((tpl) => ({
+        id: `builtin:${tpl.id}`,
+        name: tpl.name,
+      }));
     }
+
+    if (canvaRes.status === 'fulfilled' && Array.isArray(canvaRes.value?.templates)) {
+      state.canvaTemplates = canvaRes.value.templates;
+    }
+    state.canvaTemplatesLoaded = true;
+    renderTemplateOptions();
   } catch {
-    // Keep default template option silently if Canva isn't connected yet
+    renderTemplateOptions();
   }
 }
 
@@ -828,11 +877,13 @@ generateCanvaBtn.addEventListener('click', async () => {
   if (state.canvaGenerating) return;
   hideBanner();
 
+  const selectedTemplate = canvaTemplateSelect.value || 'builtin:8';
+  const isBuiltIn = selectedTemplate.startsWith('builtin:');
   const title = canvaTitleInput.value.trim();
   const subtitle = canvaSubtitleInput.value.trim();
   const chosenFile = canvaPhotoInput.files?.[0] || state.media.rawFile || null;
 
-  if (!chosenFile && !title && !subtitle) {
+  if (!isBuiltIn && !chosenFile && !title && !subtitle) {
     showBanner(t('errCanvaNeedInput'), 'error');
     return;
   }
@@ -845,9 +896,13 @@ generateCanvaBtn.addEventListener('click', async () => {
     const formData = new FormData();
     formData.append('title', title);
     formData.append('subtitle', subtitle);
-    if (canvaTemplateSelect.value) {
-      formData.append('brandTemplateId', canvaTemplateSelect.value);
+
+    if (isBuiltIn) {
+      formData.append('templateId', selectedTemplate.replace(/^builtin:/, ''));
+    } else if (selectedTemplate) {
+      formData.append('brandTemplateId', selectedTemplate);
     }
+
     if (chosenFile) {
       const safeCanvaFile = await ensureInstagramSafeImage(chosenFile);
       formData.append('file', safeCanvaFile);
@@ -855,7 +910,8 @@ generateCanvaBtn.addEventListener('click', async () => {
       formData.append('imageUrl', state.media.publicUrl);
     }
 
-    const res = await fetch('/api/canva/generate', {
+    const endpoint = isBuiltIn ? '/api/poster/generate' : '/api/canva/generate';
+    const res = await fetch(endpoint, {
       method: 'POST',
       body: formData,
     });
@@ -865,28 +921,33 @@ generateCanvaBtn.addEventListener('click', async () => {
     }
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
-      const err = new Error(data.error || 'Canva generation failed.');
+      const err = new Error(data.error || 'Template generation failed.');
       err.code = data.code;
       throw err;
     }
 
-    const previewSrc = data.previewUrl || data.exportUrl;
+    const previewSrc = data.previewUrl || data.dataUri || data.exportUrl;
     canvaPreviewImg.src = previewSrc;
     canvaResultPreview.classList.add('visible');
 
+    const designOrPosterId = data.posterId || data.designId || '';
     state.media = {
       publicUrl: '',
       localPreviewUrl: previewSrc,
       mediaType: 'image',
-      filename: `canva-${data.designId}.png`,
+      filename: isBuiltIn
+        ? `${designOrPosterId || 'alpha-poster'}.png`
+        : `canva-${designOrPosterId}.png`,
       uploading: false,
       fromCanva: true,
-      canvaDesignId: data.designId,
+      canvaDesignId: isBuiltIn ? '' : designOrPosterId,
       rawFile: chosenFile,
     };
 
-    mediaTypeBadge.textContent = t('badgeCanva');
-    mediaSelectedName.textContent = `Canva (${title || 'Template'})`;
+    mediaTypeBadge.textContent = isBuiltIn ? 'Studio' : t('badgeCanva');
+    mediaSelectedName.textContent = isBuiltIn
+      ? `${data.templateName || 'Studio'} (${title || '1080×1080'})`
+      : `Canva (${title || 'Template'})`;
     mediaSelectedBar.classList.add('visible');
     updatePhoneMediaPreview();
 

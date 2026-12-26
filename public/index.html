@@ -94,16 +94,24 @@
             <div class="canva-divider"><span data-i18n="orDivider">oder</span></div>
 
             <button type="button" id="toggleCanvaBtn" class="btn btn-secondary btn-full" data-i18n="canvaToggleShow">
-              Mit Canva-Vorlage gestalten
+              Mit Vorlage gestalten (Studio &amp; Canva)
             </button>
 
             <div id="canvaPanel" class="canva-panel">
               <div class="field">
-                <label class="field-label" for="canvaTemplateSelect" data-i18n="canvaTemplateLabel">Canva-Vorlage auswählen</label>
+                <label class="field-label" for="canvaTemplateSelect" data-i18n="canvaTemplateLabel">Vorlage auswählen</label>
                 <div class="template-picker-wrap">
                   <img id="canvaTemplateThumb" class="template-thumb-mini" src="" alt="" />
                   <select id="canvaTemplateSelect" class="input">
-                    <option value="EAHd_QML3bk">Standard-Vorlage (EAHd_QML3bk)</option>
+                    <optgroup label="Alpha Studio Vorlagen (1080×1080)">
+                      <option value="builtin:8">Vorlage 8 – Zitat &amp; Review</option>
+                      <option value="builtin:1">Vorlage 1 – Minimaler Rahmen</option>
+                      <option value="builtin:9">Vorlage 9 – Magazin-Stil</option>
+                      <option value="builtin:3">Vorlage 3 – Dunkler Luxus (Graphit)</option>
+                    </optgroup>
+                    <optgroup label="Canva Pro Vorlagen">
+                      <option value="EAHd_QML3bk">Canva Standard-Vorlage (EAHd_QML3bk)</option>
+                    </optgroup>
                   </select>
                 </div>
               </div>

@@ -10,6 +10,7 @@ node_modules/
 data/
 tmp/
 *.log
+fonts/fonts.conf
 
 # OS / Editor
 .DS_Store

@@ -61,6 +61,11 @@ import {
   generateCanvaDesign,
   getCachedExportPreview,
 } from './src/canva.js';
+import {
+  POSTER_TEMPLATES,
+  generateBuiltInPoster,
+  getCachedPosterPreview,
+} from './src/poster.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -733,6 +738,46 @@ app.get('/api/canva/preview/:designId', (req, res) => {
   const item = getCachedExportPreview(req.params.designId);
   if (!item) {
     return res.status(404).json({ error: 'Canva-Vorschau abgelaufen. Bitte neu erstellen.' });
+  }
+  res.setHeader('Content-Type', item.contentType || 'image/png');
+  res.setHeader('Cache-Control', 'private, max-age=1800');
+  return res.send(item.buffer);
+});
+
+// ---------------------------------------------------------------------------
+// 7. Built-in Alpha Studio Poster Generator (Sharp + SVG, 1080x1080 PNG)
+// ---------------------------------------------------------------------------
+app.get('/api/poster/templates', (req, res) => {
+  res.json({ templates: POSTER_TEMPLATES });
+});
+
+app.post('/api/poster/generate', upload.single('file'), async (req, res) => {
+  try {
+    const templateId = req.body?.templateId || '8';
+    const title = req.body?.title || '';
+    const subtitle = req.body?.subtitle || '';
+    const imageUrl = req.body?.imageUrl || '';
+
+    const result = await generateBuiltInPoster({
+      templateId,
+      title,
+      subtitle,
+      imageBuffer: req.file?.buffer || null,
+      imageUrl,
+    });
+
+    res.json(result);
+  } catch (err) {
+    res.status(err.status || 500).json({
+      error: err.message || 'Poster konnte nicht erstellt werden.',
+    });
+  }
+});
+
+app.get('/api/poster/preview/:posterId', (req, res) => {
+  const item = getCachedPosterPreview(req.params.posterId);
+  if (!item) {
+    return res.status(404).json({ error: 'Poster-Vorschau abgelaufen. Bitte neu erstellen.' });
   }
   res.setHeader('Content-Type', item.contentType || 'image/png');
   res.setHeader('Cache-Control', 'private, max-age=1800');
