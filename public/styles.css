@@ -798,7 +798,7 @@ select {
 
 .ig-media-box {
   width: 100%;
-  aspect-ratio: 4 / 5;
+  aspect-ratio: 1 / 1;
   background: var(--bg-ivory);
   display: flex;
   align-items: center;
@@ -814,11 +814,18 @@ select {
   font-size: 13px;
 }
 
-.ig-media-box img,
+.ig-media-box img {
+  width: 100%;
+  height: auto;
+  max-height: 100%;
+  object-fit: contain;
+  display: block;
+}
+
 .ig-media-box video {
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  object-fit: contain;
   display: block;
 }
 
@@ -1159,6 +1166,135 @@ select {
   border-top: 1px solid var(--border-champagne);
   display: flex;
   justify-content: flex-end;
+}
+
+/* Email Campaign & Subscribers Tab */
+.email-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.95fr);
+  gap: 24px;
+  align-items: start;
+}
+
+.stats-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.stat-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  background: var(--bg-ivory);
+  border: 1px solid var(--border-champagne);
+  color: var(--text-charcoal);
+}
+
+.stat-pill.active-count {
+  background: var(--success-bg);
+  color: var(--success-text);
+  border-color: rgba(27, 107, 58, 0.2);
+}
+
+.btn-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.btn-row .btn {
+  flex: 1 1 140px;
+}
+
+.inline-add-row {
+  display: grid;
+  grid-template-columns: 1.2fr 1fr auto;
+  gap: 8px;
+  align-items: center;
+}
+
+.subscribers-scroll {
+  max-height: 360px;
+  overflow-y: auto;
+  border: 1px solid var(--border-champagne);
+  border-radius: var(--radius-sm);
+  background: var(--bg-ivory);
+}
+
+.subscriber-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--border-champagne);
+  font-size: 13px;
+}
+
+.subscriber-row:last-child {
+  border-bottom: none;
+}
+
+.subscriber-info {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.subscriber-email {
+  font-weight: 600;
+  color: var(--text-charcoal);
+}
+
+.subscriber-name {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.subscriber-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.campaign-card {
+  padding: 14px 16px;
+  border: 1px solid var(--border-champagne);
+  border-radius: var(--radius-md);
+  background: var(--bg-ivory);
+  margin-top: 12px;
+}
+
+.campaign-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 6px;
+}
+
+.campaign-progress-meta {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+@media (max-width: 1024px) {
+  .email-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 640px) {
+  .inline-add-row {
+    grid-template-columns: 1fr;
+  }
 }
 
 /* Login Page */

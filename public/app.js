@@ -5,6 +5,7 @@ const I18N = {
     pageTitle: 'Alpha Kosmetik · Social Media Studio',
     navCreate: 'Beitrag erstellen',
     navHistory: 'Geplant & Verlauf',
+    navEmail: 'E-Mail',
     navSettings: 'Einstellungen',
     step1Title: 'Foto oder Video',
     step1Subtitle: 'Laden Sie ein Foto oder CapCut-Video hoch – oder gestalten Sie eine Canva-Vorlage.',
@@ -117,22 +118,65 @@ const I18N = {
     openaiMissing: 'OpenAI API-Schlüssel fehlt noch.',
     storageSheetsOk: 'Beiträge & Canva-Zugang werden dauerhaft in Google Sheets gespeichert.',
     storageLocalDetail: 'Google Sheets nicht konfiguriert – Daten werden lokal in data/store.json gespeichert.',
-    alertsHeading: 'E-Mail-Benachrichtigung',
+    alertsHeading: 'Brevo E-Mail',
     pillAlertsOn: 'Aktiv',
-    pillAlertsOff: 'Optional aus',
-    alertsActive: 'Automatische E-Mails bei veröffentlichten oder fehlgeschlagenen Beiträgen aktiv.',
-    alertsMissing: 'Optional: In Render EmailJS (oder Resend/SMTP) und ALERT_EMAIL_TO setzen.',
+    pillAlertsOff: 'Nicht eingerichtet',
+    alertsActive: 'Brevo aktiv für Beitrags-Benachrichtigungen & Newsletter.',
+    alertsMissing: 'In Render BREVO_API_KEY, EMAIL_FROM und ALERT_EMAIL_TO setzen.',
     sendTestEmailBtn: 'Test-E-Mail senden',
     sendingTestEmail: 'Wird gesendet…',
     okTestEmail: 'Test-E-Mail wurde gesendet! Bitte Posteingang prüfen.',
     postLinkOpen: 'Beitrag ansehen',
     linksPending: 'Direktlinks erscheinen automatisch nach Veröffentlichung…',
     activeLabel: 'Aktiv',
+    emailTabHeading: 'E-Mail-Kampagnen',
+    campaignComposeTitle: 'Newsletter verfassen',
+    campaignComposeSub: 'Versand automatisch im Tageslimit (max. 300/Tag über Brevo, Rest folgt automatisch am nächsten Tag).',
+    emailSubjectLabel: 'Betreff',
+    emailSubjectPlaceholder: 'z. B. Frühlingsangebote bei Alpha Kosmetik',
+    emailAiBtn: 'KI-Text erstellen',
+    emailAiGenerating: 'Newsletter wird erstellt…',
+    emailBodyLabel: 'Nachricht (formelle «Sie»-Anrede)',
+    emailBodyPlaceholder: 'Schreiben Sie Ihre Nachricht an Ihre Kundinnen und Kunden…',
+    emailTestLabel: 'Test-Empfänger (optional, Standard: Admin-E-Mail)',
+    emailTestBtn: 'Test-E-Mail senden',
+    emailScheduleBtn: 'Planen',
+    emailSendNowBtn: 'Jetzt senden',
+    campaignHistoryTitle: 'Kampagnen-Verlauf',
+    campaignHistorySub: 'Live-Fortschritt und automatische Tages-Batches.',
+    subscribersTitle: 'Abonnenten',
+    subscribersSub: 'Alle aktiven Kontakte erhalten Newsletter mit Abmeldelink.',
+    addSubLabel: 'Einzelnen Kontakt hinzufügen',
+    subEmailPlaceholder: 'E-Mail-Adresse',
+    subNamePlaceholder: 'Name (optional)',
+    addBtn: 'Hinzufügen',
+    importCsvLabel: 'CSV-Datei hochladen oder E-Mails einfügen',
+    subBulkPlaceholder: 'Oder E-Mails / CSV-Zeilen hier einfügen…',
+    importCsvBtn: 'Kontakte importieren (mit Duplikat-Schutz)',
+    subSearchPlaceholder: 'Abonnenten suchen…',
+    subActiveLabel: 'Aktiv',
+    subUnsubLabel: 'Abgemeldet',
+    campDraft: 'Entwurf',
+    campScheduled: 'Geplant',
+    campSending: 'Wird gesendet',
+    campSent: 'Gesendet',
+    campResumeBtn: 'Fortsetzen',
+    errNeedSubjectBody: 'Bitte geben Sie Betreff und Nachricht ein.',
+    errNeedCampSchedule: 'Bitte wählen Sie Datum und Uhrzeit für die geplante Kampagne.',
+    okCampScheduled: 'E-Mail-Kampagne wurde erfolgreich geplant.',
+    okCampStarted: 'E-Mail-Kampagne gestartet! Der Versand läuft automatisch innerhalb des Tageslimits.',
+    okSubAdded: 'Kontakt wurde hinzugefügt.',
+    okSubImported: '{added} neue Kontakte importiert ({skipped} bereits vorhanden).',
+    okSubDeleted: 'Kontakt wurde entfernt.',
+    confirmDeleteSub: 'Möchten Sie diesen Kontakt wirklich löschen?',
+    emptyCampaigns: 'Noch keine E-Mail-Kampagnen vorhanden.',
+    emptySubscribers: 'Keine Abonnenten gefunden.',
   },
   en: {
     pageTitle: 'Alpha Kosmetik · Social Media Studio',
     navCreate: 'Create Post',
     navHistory: 'Scheduled & History',
+    navEmail: 'Email',
     navSettings: 'Settings',
     step1Title: 'Photo or Video',
     step1Subtitle: 'Upload a photo or CapCut video – or generate a branded Canva template.',
@@ -245,17 +289,59 @@ const I18N = {
     openaiMissing: 'OPENAI_API_KEY is missing.',
     storageSheetsOk: 'Posts & Canva tokens are persisted in Google Sheets.',
     storageLocalDetail: 'Google Sheets not configured – storing locally in data/store.json.',
-    alertsHeading: 'Email Notifications',
+    alertsHeading: 'Brevo Email',
     pillAlertsOn: 'Active',
     pillAlertsOff: 'Not set',
-    alertsActive: 'Admin receives automatic emails when posts go live or fail.',
-    alertsMissing: 'Optional: Add EmailJS (or Resend/SMTP) and ALERT_EMAIL_TO in Render.',
+    alertsActive: 'Brevo active for post alerts & email campaigns.',
+    alertsMissing: 'Set BREVO_API_KEY, EMAIL_FROM, and ALERT_EMAIL_TO in Render.',
     sendTestEmailBtn: 'Send Test Email',
     sendingTestEmail: 'Sending…',
     okTestEmail: 'Test email sent! Please check your inbox.',
     postLinkOpen: 'View post',
     linksPending: 'Direct links will appear automatically once live…',
     activeLabel: 'Active',
+    emailTabHeading: 'Email Campaigns',
+    campaignComposeTitle: 'Compose Newsletter',
+    campaignComposeSub: 'Sends automatically within the daily limit (max 300/day via Brevo; remaining contacts continue next day).',
+    emailSubjectLabel: 'Subject',
+    emailSubjectPlaceholder: 'e.g. Spring specials at Alpha Kosmetik',
+    emailAiBtn: 'Generate with AI',
+    emailAiGenerating: 'Generating newsletter…',
+    emailBodyLabel: 'Message (formal German "Sie" tone)',
+    emailBodyPlaceholder: 'Write your message to subscribers…',
+    emailTestLabel: 'Test recipient (optional, defaults to Admin email)',
+    emailTestBtn: 'Send Test Email',
+    emailScheduleBtn: 'Schedule',
+    emailSendNowBtn: 'Send Now',
+    campaignHistoryTitle: 'Campaign History',
+    campaignHistorySub: 'Live sending progress and automatic daily batches.',
+    subscribersTitle: 'Subscribers',
+    subscribersSub: 'All active subscribers receive campaigns with an unsubscribe link.',
+    addSubLabel: 'Add single subscriber',
+    subEmailPlaceholder: 'Email address',
+    subNamePlaceholder: 'Name (optional)',
+    addBtn: 'Add',
+    importCsvLabel: 'Upload CSV file or paste emails',
+    subBulkPlaceholder: 'Or paste emails / CSV lines here…',
+    importCsvBtn: 'Import Contacts (auto-deduplicated)',
+    subSearchPlaceholder: 'Search subscribers…',
+    subActiveLabel: 'Active',
+    subUnsubLabel: 'Unsubscribed',
+    campDraft: 'Draft',
+    campScheduled: 'Scheduled',
+    campSending: 'Sending',
+    campSent: 'Sent',
+    campResumeBtn: 'Resume',
+    errNeedSubjectBody: 'Please enter both a subject and message.',
+    errNeedCampSchedule: 'Please choose a date and time for scheduling.',
+    okCampScheduled: 'Email campaign scheduled successfully.',
+    okCampStarted: 'Email campaign started! Sending automatically within your daily limit.',
+    okSubAdded: 'Subscriber added.',
+    okSubImported: 'Imported {added} new subscribers ({skipped} already existed).',
+    okSubDeleted: 'Subscriber removed.',
+    confirmDeleteSub: 'Are you sure you want to delete this subscriber?',
+    emptyCampaigns: 'No email campaigns yet.',
+    emptySubscribers: 'No subscribers found.',
   },
 };
 
@@ -285,6 +371,8 @@ const state = {
     { id: 'builtin:3', name: 'Vorlage 3 – Dunkler Luxus (Graphit)' },
   ],
   autoRefreshTimer: null,
+  emailRefreshTimer: null,
+  allSubscribers: [],
   lastStatusData: null,
 };
 
@@ -469,8 +557,14 @@ function switchTab(tabName) {
   if (tabName === 'verlauf') {
     loadPosts();
     startAutoRefresh();
+    stopEmailAutoRefresh();
+  } else if (tabName === 'email') {
+    stopAutoRefresh();
+    loadEmailTab();
+    startEmailAutoRefresh();
   } else {
     stopAutoRefresh();
+    stopEmailAutoRefresh();
     if (tabName === 'einstellungen') {
       loadStatus();
     }
@@ -812,22 +906,20 @@ function renderTemplateOptions(preferredId = '') {
   }
   canvaTemplateSelect.appendChild(builtInGroup);
 
-  const canvaGroup = document.createElement('optgroup');
-  canvaGroup.label = t('canvaGroupLabel');
-  if (state.canvaTemplates.length > 0) {
-    for (const tpl of state.canvaTemplates) {
+  const validCanva = (state.canvaTemplates || []).filter(
+    (tpl) => tpl && tpl.id && String(tpl.title || '').trim()
+  );
+  if (validCanva.length > 0) {
+    const canvaGroup = document.createElement('optgroup');
+    canvaGroup.label = t('canvaGroupLabel');
+    for (const tpl of validCanva) {
       const opt = document.createElement('option');
       opt.value = tpl.id;
-      opt.textContent = tpl.title || tpl.id;
+      opt.textContent = tpl.title;
       canvaGroup.appendChild(opt);
     }
-  } else {
-    const fallbackOpt = document.createElement('option');
-    fallbackOpt.value = 'EAHd_QML3bk';
-    fallbackOpt.textContent = t('canvaDefaultTemplate');
-    canvaGroup.appendChild(fallbackOpt);
+    canvaTemplateSelect.appendChild(canvaGroup);
   }
-  canvaTemplateSelect.appendChild(canvaGroup);
 
   const allValues = Array.from(canvaTemplateSelect.options).map((o) => o.value);
   if (allValues.includes(prevVal)) {
@@ -1468,15 +1560,16 @@ function renderStatus(data) {
     storageDetail.textContent = data.storage?.detail || '';
   }
 
-  // Admin Email Notifications
+  // Brevo Email Notifications & Campaigns
   const alertsPill = document.getElementById('alertsStatusPill');
   const alertsDetail = document.getElementById('alertsStatusDetail');
   if (alertsPill && alertsDetail) {
-    if (data.alerts?.configured) {
+    if (data.alerts?.brevoConfigured) {
       setPill(alertsPill, true, t('pillAlertsOn'));
+      const limitNote = data.alerts.dailyLimit ? ` (${data.alerts.dailyLimit}/Tag)` : '';
       alertsDetail.textContent = data.alerts.emailTo
-        ? `${t('alertsActive')} (${data.alerts.emailTo})`
-        : t('alertsActive');
+        ? `${t('alertsActive')}${limitNote} → ${data.alerts.emailTo}`
+        : `${t('alertsActive')}${limitNote}`;
       if (sendTestEmailBtn) sendTestEmailBtn.style.display = 'inline-flex';
     } else {
       setPill(alertsPill, false, t('pillAlertsOn'), t('pillAlertsOff'));
@@ -1549,7 +1642,7 @@ logoutBtn.addEventListener('click', async () => {
   }
 
   const initialTab = requestedTab || savedTab;
-  if (initialTab && ['erstellen', 'verlauf', 'einstellungen'].includes(initialTab)) {
+  if (initialTab && ['erstellen', 'verlauf', 'email', 'einstellungen'].includes(initialTab)) {
     switchTab(initialTab);
   }
 
@@ -1565,3 +1658,415 @@ logoutBtn.addEventListener('click', async () => {
 
   updatePhoneCaptionPreview();
 })();
+
+// ---------------------------------------------------------------------------
+// Tab 3: E-Mail Kampagnen & Abonnenten (Brevo 300/Tag Auto-Batch)
+// ---------------------------------------------------------------------------
+const emailDailyLimitBadge = document.getElementById('emailDailyLimitBadge');
+const refreshEmailTabBtn = document.getElementById('refreshEmailTabBtn');
+const emailSubjectInput = document.getElementById('emailSubjectInput');
+const generateEmailAiBtn = document.getElementById('generateEmailAiBtn');
+const emailBodyInput = document.getElementById('emailBodyInput');
+const emailScheduleDateInput = document.getElementById('emailScheduleDateInput');
+const emailScheduleTimeInput = document.getElementById('emailScheduleTimeInput');
+const emailTestAddressInput = document.getElementById('emailTestAddressInput');
+const sendCampaignTestBtn = document.getElementById('sendCampaignTestBtn');
+const scheduleCampaignBtn = document.getElementById('scheduleCampaignBtn');
+const sendCampaignNowBtn = document.getElementById('sendCampaignNowBtn');
+const campaignsList = document.getElementById('campaignsList');
+
+const subActivePill = document.getElementById('subActivePill');
+const subUnsubPill = document.getElementById('subUnsubPill');
+const newSubEmailInput = document.getElementById('newSubEmailInput');
+const newSubNameInput = document.getElementById('newSubNameInput');
+const addSubscriberBtn = document.getElementById('addSubscriberBtn');
+const subCsvFileInput = document.getElementById('subCsvFileInput');
+const subBulkPasteInput = document.getElementById('subBulkPasteInput');
+const importSubscribersBtn = document.getElementById('importSubscribersBtn');
+const subSearchInput = document.getElementById('subSearchInput');
+const subscribersList = document.getElementById('subscribersList');
+
+function startEmailAutoRefresh() {
+  if (state.emailRefreshTimer) return;
+  state.emailRefreshTimer = setInterval(() => {
+    if (state.activeTab === 'email' && document.visibilityState === 'visible') {
+      loadCampaigns({ silent: true });
+    }
+  }, 6000);
+}
+
+function stopEmailAutoRefresh() {
+  if (state.emailRefreshTimer) {
+    clearInterval(state.emailRefreshTimer);
+    state.emailRefreshTimer = null;
+  }
+}
+
+function getCampaignBadge(status) {
+  const map = {
+    draft: { text: t('campDraft'), cls: 'status-partial' },
+    scheduled: { text: t('campScheduled'), cls: 'status-scheduled' },
+    sending: { text: t('campSending'), cls: 'status-partial' },
+    sent: { text: t('campSent'), cls: 'status-published' },
+  };
+  return map[status] || map.draft;
+}
+
+function renderSubscribersList() {
+  if (!subscribersList) return;
+  const query = (subSearchInput?.value || '').trim().toLowerCase();
+  const filtered = state.allSubscribers.filter((s) => {
+    if (!query) return true;
+    return (
+      s.email.toLowerCase().includes(query) ||
+      (s.name || '').toLowerCase().includes(query)
+    );
+  });
+
+  if (filtered.length === 0) {
+    subscribersList.innerHTML = `<div style="padding:18px;text-align:center;color:var(--text-muted);font-size:13px;">${t('emptySubscribers')}</div>`;
+    return;
+  }
+
+  subscribersList.innerHTML = '';
+  // Render up to 250 rows in DOM for smooth performance while search finds any of the 702+ contacts
+  const slice = filtered.slice(0, 250);
+  for (const sub of slice) {
+    const row = document.createElement('div');
+    row.className = 'subscriber-row';
+
+    const info = document.createElement('div');
+    info.className = 'subscriber-info';
+    const emailEl = document.createElement('div');
+    emailEl.className = 'subscriber-email';
+    emailEl.textContent = sub.email;
+    info.appendChild(emailEl);
+    if (sub.name) {
+      const nameEl = document.createElement('div');
+      nameEl.className = 'subscriber-name';
+      nameEl.textContent = sub.name;
+      info.appendChild(nameEl);
+    }
+
+    const actions = document.createElement('div');
+    actions.className = 'subscriber-actions';
+
+    const pill = document.createElement('span');
+    pill.className = `status-badge ${sub.status === 'active' ? 'status-published' : 'status-failed'}`;
+    pill.textContent = sub.status === 'active' ? t('subActiveLabel') : t('subUnsubLabel');
+    actions.appendChild(pill);
+
+    const delBtn = document.createElement('button');
+    delBtn.type = 'button';
+    delBtn.className = 'btn btn-ghost';
+    delBtn.textContent = t('deleteBtn');
+    delBtn.addEventListener('click', async () => {
+      if (!confirm(t('confirmDeleteSub'))) return;
+      delBtn.disabled = true;
+      try {
+        await apiFetch('/api/email/subscribers', {
+          method: 'DELETE',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email: sub.email }),
+        });
+        showBanner(t('okSubDeleted'), 'success');
+        loadSubscribers();
+      } catch (err) {
+        showBanner(err.message, 'error');
+        delBtn.disabled = false;
+      }
+    });
+    actions.appendChild(delBtn);
+
+    row.appendChild(info);
+    row.appendChild(actions);
+    subscribersList.appendChild(row);
+  }
+}
+
+async function loadSubscribers() {
+  if (!subscribersList) return;
+  try {
+    const data = await apiFetch('/api/email/subscribers');
+    state.allSubscribers = data.subscribers || [];
+    if (subActivePill) subActivePill.textContent = `${t('subActiveLabel')}: ${data.activeCount || 0}`;
+    if (subUnsubPill) subUnsubPill.textContent = `${t('subUnsubLabel')}: ${data.unsubscribedCount || 0}`;
+    renderSubscribersList();
+  } catch (err) {
+    subscribersList.innerHTML = `<div style="padding:18px;text-align:center;color:var(--danger-text);font-size:13px;">${err.message}</div>`;
+  }
+}
+
+async function loadCampaigns({ silent = false } = {}) {
+  if (!campaignsList) return;
+  if (!silent) {
+    campaignsList.innerHTML = `<div style="padding:16px;text-align:center;color:var(--text-muted);font-size:13px;">${t('loadingPosts')}</div>`;
+  }
+  try {
+    const data = await apiFetch('/api/email/campaigns');
+    const campaigns = data.campaigns || [];
+    if (emailDailyLimitBadge && data.dailyStats) {
+      emailDailyLimitBadge.textContent = `Brevo: ${data.dailyStats.usedToday} / ${data.dailyStats.limit}`;
+    }
+    if (emailTestAddressInput && !emailTestAddressInput.value && data.defaultAlertEmail) {
+      emailTestAddressInput.placeholder = data.defaultAlertEmail;
+    }
+
+    if (campaigns.length === 0) {
+      campaignsList.innerHTML = `<div style="padding:16px;text-align:center;color:var(--text-muted);font-size:13px;">${t('emptyCampaigns')}</div>`;
+      return;
+    }
+
+    campaignsList.innerHTML = '';
+    for (const c of campaigns) {
+      const card = document.createElement('div');
+      card.className = 'campaign-card';
+
+      const head = document.createElement('div');
+      head.className = 'campaign-card-head';
+
+      const titleEl = document.createElement('strong');
+      titleEl.textContent = c.subject;
+      head.appendChild(titleEl);
+
+      const b = getCampaignBadge(c.status);
+      const badge = document.createElement('span');
+      badge.className = `status-badge ${b.cls}`;
+      badge.textContent = b.text;
+      head.appendChild(badge);
+
+      const meta = document.createElement('div');
+      meta.className = 'campaign-progress-meta';
+      const remaining = Math.max(0, Number(c.total_recipients || 0) - Number(c.sent_count || 0));
+      const whenText = c.scheduled_at
+        ? ` · ${formatZurichDate(c.scheduled_at)}`
+        : c.created_at
+          ? ` · ${formatZurichDate(c.created_at)}`
+          : '';
+      meta.textContent = `${c.sent_count || 0} / ${c.total_recipients || 0} (${remaining} offen)${whenText}`;
+
+      card.appendChild(head);
+      card.appendChild(meta);
+
+      if (c.status === 'scheduled' || c.status === 'draft') {
+        const resumeBtn = document.createElement('button');
+        resumeBtn.type = 'button';
+        resumeBtn.className = 'btn btn-secondary';
+        resumeBtn.style.marginTop = '8px';
+        resumeBtn.textContent = t('campResumeBtn');
+        resumeBtn.addEventListener('click', async () => {
+          resumeBtn.disabled = true;
+          try {
+            await apiFetch(`/api/email/campaigns/${encodeURIComponent(c.id)}/send`, {
+              method: 'POST',
+            });
+            showBanner(t('okCampStarted'), 'success');
+            loadCampaigns({ silent: true });
+          } catch (err) {
+            showBanner(err.message, 'error');
+            resumeBtn.disabled = false;
+          }
+        });
+        card.appendChild(resumeBtn);
+      }
+
+      campaignsList.appendChild(card);
+    }
+  } catch (err) {
+    if (!silent) {
+      campaignsList.innerHTML = `<div style="padding:16px;text-align:center;color:var(--danger-text);font-size:13px;">${err.message}</div>`;
+    }
+  }
+}
+
+async function loadEmailTab() {
+  await Promise.all([loadSubscribers(), loadCampaigns()]);
+}
+
+if (refreshEmailTabBtn) {
+  refreshEmailTabBtn.addEventListener('click', () => loadEmailTab());
+}
+
+if (subSearchInput) {
+  subSearchInput.addEventListener('input', renderSubscribersList);
+}
+
+if (generateEmailAiBtn) {
+  generateEmailAiBtn.addEventListener('click', async () => {
+    hideBanner();
+    generateEmailAiBtn.disabled = true;
+    generateEmailAiBtn.textContent = t('emailAiGenerating');
+    try {
+      const data = await apiFetch('/api/email/campaigns/ai', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          topic: emailSubjectInput.value.trim(),
+          note: '',
+        }),
+      });
+      if (data.subject && !emailSubjectInput.value.trim()) {
+        emailSubjectInput.value = data.subject;
+      }
+      if (data.body) {
+        emailBodyInput.value = data.body;
+      }
+    } catch (err) {
+      showBanner(err.message, 'error');
+    } finally {
+      generateEmailAiBtn.disabled = false;
+      generateEmailAiBtn.textContent = t('emailAiBtn');
+    }
+  });
+}
+
+if (sendCampaignTestBtn) {
+  sendCampaignTestBtn.addEventListener('click', async () => {
+    hideBanner();
+    sendCampaignTestBtn.disabled = true;
+    sendCampaignTestBtn.textContent = t('sendingTestEmail');
+    try {
+      await apiFetch('/api/email/test', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          subject: emailSubjectInput.value.trim(),
+          body: emailBodyInput.value.trim(),
+          testEmail: emailTestAddressInput.value.trim(),
+        }),
+      });
+      showBanner(t('okTestEmail'), 'success');
+    } catch (err) {
+      showBanner(err.message, 'error');
+    } finally {
+      sendCampaignTestBtn.disabled = false;
+      sendCampaignTestBtn.textContent = t('emailTestBtn');
+    }
+  });
+}
+
+async function submitEmailCampaign(mode) {
+  hideBanner();
+  const subject = emailSubjectInput.value.trim();
+  const body = emailBodyInput.value.trim();
+
+  if (!subject || !body) {
+    showBanner(t('errNeedSubjectBody'), 'error');
+    return;
+  }
+
+  let scheduledAt = '';
+  if (mode === 'schedule') {
+    if (!emailScheduleDateInput.value || !emailScheduleTimeInput.value) {
+      showBanner(t('errNeedCampSchedule'), 'error');
+      return;
+    }
+    scheduledAt = zurichDateTimeToIso(
+      emailScheduleDateInput.value,
+      emailScheduleTimeInput.value
+    );
+    if (new Date(scheduledAt) <= new Date()) {
+      showBanner(t('errFutureDate'), 'error');
+      return;
+    }
+  }
+
+  sendCampaignNowBtn.disabled = true;
+  scheduleCampaignBtn.disabled = true;
+  try {
+    await apiFetch('/api/email/campaigns', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        subject,
+        body,
+        mode,
+        scheduled_at: scheduledAt,
+      }),
+    });
+    showBanner(mode === 'schedule' ? t('okCampScheduled') : t('okCampStarted'), 'success');
+    emailSubjectInput.value = '';
+    emailBodyInput.value = '';
+    loadCampaigns({ silent: true });
+  } catch (err) {
+    showBanner(err.message, 'error');
+  } finally {
+    sendCampaignNowBtn.disabled = false;
+    scheduleCampaignBtn.disabled = false;
+  }
+}
+
+if (scheduleCampaignBtn) {
+  scheduleCampaignBtn.addEventListener('click', () => submitEmailCampaign('schedule'));
+}
+if (sendCampaignNowBtn) {
+  sendCampaignNowBtn.addEventListener('click', () => submitEmailCampaign('now'));
+}
+
+if (addSubscriberBtn) {
+  addSubscriberBtn.addEventListener('click', async () => {
+    hideBanner();
+    const email = newSubEmailInput.value.trim();
+    const name = newSubNameInput.value.trim();
+    if (!email) return;
+    addSubscriberBtn.disabled = true;
+    try {
+      await apiFetch('/api/email/subscribers', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, name }),
+      });
+      newSubEmailInput.value = '';
+      newSubNameInput.value = '';
+      showBanner(t('okSubAdded'), 'success');
+      loadSubscribers();
+    } catch (err) {
+      showBanner(err.message, 'error');
+    } finally {
+      addSubscriberBtn.disabled = false;
+    }
+  });
+}
+
+if (importSubscribersBtn) {
+  importSubscribersBtn.addEventListener('click', async () => {
+    hideBanner();
+    const file = subCsvFileInput?.files?.[0] || null;
+    const paste = subBulkPasteInput?.value?.trim() || '';
+    if (!file && !paste) return;
+
+    importSubscribersBtn.disabled = true;
+    try {
+      let data;
+      if (file) {
+        const fd = new FormData();
+        fd.append('file', file);
+        const res = await fetch('/api/email/subscribers/import', {
+          method: 'POST',
+          body: fd,
+        });
+        data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || 'Import failed.');
+      } else {
+        data = await apiFetch('/api/email/subscribers/import', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ csvText: paste }),
+        });
+      }
+      if (subCsvFileInput) subCsvFileInput.value = '';
+      if (subBulkPasteInput) subBulkPasteInput.value = '';
+      showBanner(
+        t('okSubImported')
+          .replace('{added}', String(data.added || 0))
+          .replace('{skipped}', String(data.skipped || 0)),
+        'success'
+      );
+      loadSubscribers();
+    } catch (err) {
+      showBanner(err.message, 'error');
+    } finally {
+      importSubscribersBtn.disabled = false;
+    }
+  });
+}

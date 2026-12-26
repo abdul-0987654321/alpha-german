@@ -86,20 +86,12 @@ export const config = {
     scriptUrl: cleanEnvUrl(process.env.GOOGLE_SHEET_SCRIPT_URL),
     secret: cleanEnvValue(process.env.GOOGLE_SHEET_SECRET),
   },
-  alerts: {
-    emailjsServiceId: cleanEnvValue(process.env.EMAILJS_SERVICE_ID),
-    emailjsTemplateId: cleanEnvValue(process.env.EMAILJS_TEMPLATE_ID),
-    emailjsPublicKey: cleanEnvValue(process.env.EMAILJS_PUBLIC_KEY),
-    emailjsPrivateKey: cleanEnvValue(process.env.EMAILJS_PRIVATE_KEY),
-    resendApiKey: cleanEnvValue(process.env.RESEND_API_KEY),
-    resendFrom:
-      cleanEnvValue(process.env.RESEND_FROM) ||
-      'Alpha Kosmetik Studio <onboarding@resend.dev>',
-    smtpHost: cleanEnvValue(process.env.SMTP_HOST) || 'smtp.gmail.com',
-    smtpPort: Number(process.env.SMTP_PORT) || 465,
-    smtpUser: cleanEnvValue(process.env.SMTP_USER),
-    smtpPass: cleanEnvValue(process.env.SMTP_PASS),
-    emailTo: cleanEnvValue(process.env.ALERT_EMAIL_TO || process.env.ADMIN_EMAIL),
+  email: {
+    brevoApiKey: cleanEnvValue(process.env.BREVO_API_KEY),
+    emailFrom: cleanEnvValue(process.env.EMAIL_FROM) || 'info@alpha-kosmetik.ch',
+    emailFromName: cleanEnvValue(process.env.EMAIL_FROM_NAME) || 'Alpha Kosmetik',
+    dailyLimit: Math.max(1, Number(process.env.DAILY_EMAIL_LIMIT) || 300),
+    alertEmailTo: cleanEnvValue(process.env.ALERT_EMAIL_TO || process.env.ADMIN_EMAIL),
   },
 };
 
@@ -206,29 +198,14 @@ export function logStartupDiagnostics() {
         : 'Lokaler JSON-Fallback (nur Entwicklung)'
     )
   );
-  const hasEmailJs = Boolean(
-    config.alerts.emailjsServiceId &&
-      config.alerts.emailjsTemplateId &&
-      config.alerts.emailjsPublicKey
-  );
-  const hasEmailAlerts = Boolean(
-    config.alerts.emailTo &&
-      (hasEmailJs ||
-        config.alerts.resendApiKey ||
-        (config.alerts.smtpUser && config.alerts.smtpPass))
-  );
-  const emailProviderLabel = hasEmailJs
-    ? 'EmailJS'
-    : config.alerts.smtpUser
-      ? 'SMTP'
-      : 'Resend';
+  const hasBrevo = Boolean(config.email.brevoApiKey);
   console.log(
     status(
-      hasEmailAlerts,
-      'Admin-E-Mail',
-      hasEmailAlerts
-        ? `${emailProviderLabel} aktiv -> ${config.alerts.emailTo}`
-        : 'Optional deaktiviert'
+      hasBrevo,
+      'Brevo E-Mail',
+      hasBrevo
+        ? `Absender ${config.email.emailFrom} | Limit ${config.email.dailyLimit}/Tag${config.email.alertEmailTo ? ` | Alerts -> ${config.email.alertEmailTo}` : ''}`
+        : 'BREVO_API_KEY fehlt'
     )
   );
   console.log('====================================================\n');

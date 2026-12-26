@@ -123,10 +123,12 @@ async function readLocalStore() {
       posts: Array.isArray(parsed.posts) ? parsed.posts : [],
       tokens: parsed.tokens && typeof parsed.tokens === 'object' ? parsed.tokens : {},
       webhookEvents: Array.isArray(parsed.webhookEvents) ? parsed.webhookEvents : [],
+      subscribers: Array.isArray(parsed.subscribers) ? parsed.subscribers : [],
+      campaigns: Array.isArray(parsed.campaigns) ? parsed.campaigns : [],
     };
   } catch (err) {
     if (err.code === 'ENOENT') {
-      return { posts: [], tokens: {}, webhookEvents: [] };
+      return { posts: [], tokens: {}, webhookEvents: [], subscribers: [], campaigns: [] };
     }
     throw err;
   }
@@ -416,3 +418,310 @@ export async function recordPersistedWebhookEvent(eventId, eventType = '') {
     await callAppsScript('recordWebhookEvent', { eventId, eventType });
   });
 }
+
+// ============================================================================
+// Subscribers & Email_Campaigns Store API
+// ============================================================================
+
+let appsScriptNeedsUpgradeWarningShown = false;
+
+function isUnknownActionError(err) {
+  return Boolean(err && typeof err.message === 'string' && /unknown action/i.test(err.message));
+}
+
+function warnAppsScriptUpgradeOnce() {
+  if (appsScriptNeedsUpgradeWarningShown) return;
+  appsScriptNeedsUpgradeWarningShown = true;
+  console.warn(
+    '[Store] Deployed Google Apps Script does not yet have Subscribers/Email_Campaigns actions. Using local fallback until Code.gs is updated.'
+  );
+}
+
+function normalizeSubscriber(raw) {
+  if (!raw || !raw.email) return null;
+  return {
+    email: String(raw.email).trim().toLowerCase(),
+    name: String(raw.name || '').trim(),
+    status: String(raw.status || 'active').trim().toLowerCase() === 'unsubscribed' ? 'unsubscribed' : 'active',
+    added_at: String(raw.added_at || '').trim(),
+  };
+}
+
+function normalizeCampaign(raw) {
+  if (!raw || !raw.id) return null;
+  return {
+    id: String(raw.id),
+    subject: String(raw.subject || ''),
+    body: String(raw.body || ''),
+    scheduled_at: String(raw.scheduled_at || ''),
+    status: String(raw.status || 'draft').toLowerCase(),
+    total_recipients: Number(raw.total_recipients || 0),
+    sent_count: Number(raw.sent_count || 0),
+    last_sent_index: Number(raw.last_sent_index || 0),
+    daily_sent_count: Number(raw.daily_sent_count || 0),
+    daily_sent_date: String(raw.daily_sent_date || ''),
+    created_at: String(raw.created_at || ''),
+    updated_at: String(raw.updated_at || ''),
+  };
+}
+
+export async function listSubscribers() {
+  if (!hasAppsScriptConfig()) {
+    const store = await readLocalStore();
+    return store.subscribers.map(normalizeSubscriber).filter(Boolean);
+  }
+
+  try {
+    const res = await callAppsScript('listSubscribers');
+    return (res.subscribers || []).map(normalizeSubscriber).filter(Boolean);
+  } catch (err) {
+    if (isUnknownActionError(err)) {
+      warnAppsScriptUpgradeOnce();
+      const store = await readLocalStore();
+      return store.subscribers.map(normalizeSubscriber).filter(Boolean);
+    }
+    throw err;
+  }
+}
+
+export async function upsertSubscribers(subscribers, { preserveExisting = true } = {}) {
+  return withLock(async () => {
+    const cleaned = [];
+    const seen = new Set();
+    const todayIso = new Date().toISOString().slice(0, 10);
+
+    for (const item of subscribers || []) {
+      const email = String(item?.email || '').trim().toLowerCase();
+      if (!email || !email.includes('@') || seen.has(email)) continue;
+      seen.add(email);
+      cleaned.push({
+        email,
+        name: String(item?.name || '').trim(),
+        status: String(item?.status || 'active').toLowerCase() === 'unsubscribed' ? 'unsubscribed' : 'active',
+        added_at: String(item?.added_at || todayIso),
+      });
+    }
+
+    if (cleaned.length === 0) {
+      return { added: 0, skipped: 0 };
+    }
+
+    const upsertLocal = async () => {
+      const store = await readLocalStore();
+      const byEmail = new Map(
+        store.subscribers.map((s) => [String(s.email || '').trim().toLowerCase(), s])
+      );
+      let added = 0;
+      let skipped = 0;
+      for (const row of cleaned) {
+        const existing = byEmail.get(row.email);
+        if (existing) {
+          if (!preserveExisting && existing.status !== 'unsubscribed') {
+            existing.name = row.name || existing.name;
+            existing.status = row.status;
+          }
+          skipped++;
+        } else {
+          store.subscribers.push(row);
+          byEmail.set(row.email, row);
+          added++;
+        }
+      }
+      await writeLocalStore(store);
+      return { added, skipped };
+    };
+
+    if (!hasAppsScriptConfig()) {
+      return upsertLocal();
+    }
+
+    try {
+      const res = await callAppsScript('upsertSubscribers', {
+        subscribers: cleaned,
+        preserveExisting,
+      });
+      return {
+        added: Number(res.added || 0),
+        skipped: Number(res.skipped || 0),
+      };
+    } catch (err) {
+      if (isUnknownActionError(err)) {
+        warnAppsScriptUpgradeOnce();
+        return upsertLocal();
+      }
+      throw err;
+    }
+  });
+}
+
+export async function updateSubscriberStatus(email, status = 'unsubscribed') {
+  return withLock(async () => {
+    const cleanEmail = String(email || '').trim().toLowerCase();
+    const nextStatus = status === 'active' ? 'active' : 'unsubscribed';
+    if (!cleanEmail) return { updated: false };
+
+    const updateLocal = async () => {
+      const store = await readLocalStore();
+      const target = store.subscribers.find(
+        (s) => String(s.email || '').trim().toLowerCase() === cleanEmail
+      );
+      if (!target) return { updated: false };
+      target.status = nextStatus;
+      await writeLocalStore(store);
+      return { updated: true, email: cleanEmail, status: nextStatus };
+    };
+
+    if (!hasAppsScriptConfig()) {
+      return updateLocal();
+    }
+
+    try {
+      const res = await callAppsScript('updateSubscriberStatus', {
+        email: cleanEmail,
+        status: nextStatus,
+      });
+      return { updated: Boolean(res.updated), email: cleanEmail, status: nextStatus };
+    } catch (err) {
+      if (isUnknownActionError(err)) {
+        warnAppsScriptUpgradeOnce();
+        return updateLocal();
+      }
+      throw err;
+    }
+  });
+}
+
+export async function deleteSubscriber(email) {
+  return withLock(async () => {
+    const cleanEmail = String(email || '').trim().toLowerCase();
+    if (!cleanEmail) return false;
+
+    const deleteLocal = async () => {
+      const store = await readLocalStore();
+      const before = store.subscribers.length;
+      store.subscribers = store.subscribers.filter(
+        (s) => String(s.email || '').trim().toLowerCase() !== cleanEmail
+      );
+      if (store.subscribers.length === before) return false;
+      await writeLocalStore(store);
+      return true;
+    };
+
+    if (!hasAppsScriptConfig()) {
+      return deleteLocal();
+    }
+
+    try {
+      const res = await callAppsScript('deleteSubscriber', { email: cleanEmail });
+      return Boolean(res.deleted);
+    } catch (err) {
+      if (isUnknownActionError(err)) {
+        warnAppsScriptUpgradeOnce();
+        return deleteLocal();
+      }
+      throw err;
+    }
+  });
+}
+
+export async function listCampaigns() {
+  const sortDesc = (arr) =>
+    arr
+      .map(normalizeCampaign)
+      .filter(Boolean)
+      .sort((a, b) => (b.created_at || '').localeCompare(a.created_at || ''));
+
+  if (!hasAppsScriptConfig()) {
+    const store = await readLocalStore();
+    return sortDesc(store.campaigns);
+  }
+
+  try {
+    const res = await callAppsScript('listCampaigns');
+    return sortDesc(res.campaigns || []);
+  } catch (err) {
+    if (isUnknownActionError(err)) {
+      warnAppsScriptUpgradeOnce();
+      const store = await readLocalStore();
+      return sortDesc(store.campaigns);
+    }
+    throw err;
+  }
+}
+
+export async function createCampaign(campInput) {
+  return withLock(async () => {
+    const now = new Date().toISOString();
+    const camp = {
+      id: campInput.id || crypto.randomUUID(),
+      subject: String(campInput.subject || ''),
+      body: String(campInput.body || ''),
+      scheduled_at: String(campInput.scheduled_at || ''),
+      status: String(campInput.status || 'draft'),
+      total_recipients: Number(campInput.total_recipients || 0),
+      sent_count: Number(campInput.sent_count || 0),
+      last_sent_index: Number(campInput.last_sent_index || 0),
+      daily_sent_count: Number(campInput.daily_sent_count || 0),
+      daily_sent_date: String(campInput.daily_sent_date || ''),
+      created_at: campInput.created_at || now,
+      updated_at: now,
+    };
+
+    const saveLocal = async () => {
+      const store = await readLocalStore();
+      store.campaigns.push(camp);
+      await writeLocalStore(store);
+      return normalizeCampaign(camp);
+    };
+
+    if (!hasAppsScriptConfig()) {
+      return saveLocal();
+    }
+
+    try {
+      const res = await callAppsScript('saveCampaign', camp);
+      return normalizeCampaign(res.campaign || camp);
+    } catch (err) {
+      if (isUnknownActionError(err)) {
+        warnAppsScriptUpgradeOnce();
+        return saveLocal();
+      }
+      throw err;
+    }
+  });
+}
+
+export async function updateCampaign(id, updates) {
+  return withLock(async () => {
+    const now = new Date().toISOString();
+
+    const updateLocal = async () => {
+      const store = await readLocalStore();
+      const idx = store.campaigns.findIndex((c) => c.id === id);
+      if (idx === -1) return null;
+      store.campaigns[idx] = {
+        ...store.campaigns[idx],
+        ...updates,
+        updated_at: now,
+      };
+      await writeLocalStore(store);
+      return normalizeCampaign(store.campaigns[idx]);
+    };
+
+    if (!hasAppsScriptConfig()) {
+      return updateLocal();
+    }
+
+    try {
+      const res = await callAppsScript('updateCampaign', { id, ...updates });
+      return normalizeCampaign(res.campaign);
+    } catch (err) {
+      if (isUnknownActionError(err)) {
+        warnAppsScriptUpgradeOnce();
+        return updateLocal();
+      }
+      throw err;
+    }
+  });
+}
+

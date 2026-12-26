@@ -32,6 +32,21 @@ var SHEET_SCHEMAS = {
   ],
   Tokens: ['key', 'value', 'updatedAt'],
   WebhookEvents: ['eventId', 'eventType', 'receivedAt'],
+  Subscribers: ['email', 'name', 'status', 'added_at'],
+  Email_Campaigns: [
+    'id',
+    'subject',
+    'body',
+    'scheduled_at',
+    'status',
+    'total_recipients',
+    'sent_count',
+    'last_sent_index',
+    'daily_sent_count',
+    'daily_sent_date',
+    'created_at',
+    'updated_at',
+  ],
 };
 
 function jsonResponse(obj) {
@@ -71,6 +86,25 @@ function ensureAllSheets() {
   getOrCreateSheet('Posts');
   getOrCreateSheet('Tokens');
   getOrCreateSheet('WebhookEvents');
+  getOrCreateSheet('Subscribers');
+  getOrCreateSheet('Email_Campaigns');
+}
+
+function rowToGenericObj(headers, row) {
+  var obj = {};
+  for (var i = 0; i < headers.length; i++) {
+    obj[headers[i]] = row[i] !== undefined && row[i] !== null ? String(row[i]) : '';
+  }
+  return obj;
+}
+
+function genericObjToRow(headers, obj) {
+  var row = [];
+  for (var i = 0; i < headers.length; i++) {
+    var val = obj[headers[i]];
+    row.push(val !== undefined && val !== null ? String(val) : '');
+  }
+  return row;
 }
 
 function rowToPostObj(row) {
@@ -367,6 +401,233 @@ function doPost(e) {
       }
       recSheet.appendRow([recId, recType, new Date().toISOString()]);
       return jsonResponse({ ok: true, duplicate: false });
+    }
+
+    // -----------------------------------------------------------------------
+    // Subscribers Tab
+    // -----------------------------------------------------------------------
+    if (action === 'listSubscribers') {
+      var subSheet = getOrCreateSheet('Subscribers');
+      var subLastRow = subSheet.getLastRow();
+      if (subLastRow < 2) {
+        return jsonResponse({ ok: true, subscribers: [] });
+      }
+      var subVals = subSheet
+        .getRange(2, 1, subLastRow - 1, SHEET_SCHEMAS.Subscribers.length)
+        .getValues();
+      var subs = [];
+      for (var s = 0; s < subVals.length; s++) {
+        if (subVals[s][0]) {
+          subs.push(rowToGenericObj(SHEET_SCHEMAS.Subscribers, subVals[s]));
+        }
+      }
+      return jsonResponse({ ok: true, subscribers: subs });
+    }
+
+    if (action === 'upsertSubscribers') {
+      var upSheet = getOrCreateSheet('Subscribers');
+      var incoming = Array.isArray(payload.subscribers) ? payload.subscribers : [];
+      var preserveExisting = payload.preserveExisting !== false;
+      var upLastRow = upSheet.getLastRow();
+
+      var existingMap = {};
+      if (upLastRow >= 2) {
+        var existingRows = upSheet
+          .getRange(2, 1, upLastRow - 1, SHEET_SCHEMAS.Subscribers.length)
+          .getValues();
+        for (var er = 0; er < existingRows.length; er++) {
+          var em = String(existingRows[er][0] || '').trim().toLowerCase();
+          if (em) {
+            existingMap[em] = {
+              rowNumber: er + 2,
+              status: String(existingRows[er][2] || 'active').toLowerCase(),
+            };
+          }
+        }
+      }
+
+      var rowsToAppend = [];
+      var addedCount = 0;
+      var skippedCount = 0;
+      var nowIso = new Date().toISOString().slice(0, 10);
+
+      for (var idx = 0; idx < incoming.length; idx++) {
+        var item = incoming[idx] || {};
+        var cleanEmail = String(item.email || '').trim().toLowerCase();
+        if (!cleanEmail || cleanEmail.indexOf('@') === -1) {
+          skippedCount++;
+          continue;
+        }
+        if (existingMap[cleanEmail]) {
+          // Never re-activate an unsubscribed user or duplicate an existing email
+          if (!preserveExisting && existingMap[cleanEmail].status !== 'unsubscribed') {
+            upSheet
+              .getRange(existingMap[cleanEmail].rowNumber, 2, 1, 2)
+              .setValues([[String(item.name || ''), String(item.status || 'active')]]);
+          }
+          skippedCount++;
+          continue;
+        }
+        existingMap[cleanEmail] = { rowNumber: -1, status: String(item.status || 'active') };
+        rowsToAppend.push([
+          cleanEmail,
+          String(item.name || ''),
+          String(item.status || 'active') === 'unsubscribed' ? 'unsubscribed' : 'active',
+          String(item.added_at || nowIso),
+        ]);
+        addedCount++;
+      }
+
+      if (rowsToAppend.length > 0) {
+        var startRow = Math.max(2, upSheet.getLastRow() + 1);
+        upSheet
+          .getRange(startRow, 1, rowsToAppend.length, SHEET_SCHEMAS.Subscribers.length)
+          .setValues(rowsToAppend);
+      }
+
+      return jsonResponse({
+        ok: true,
+        added: addedCount,
+        skipped: skippedCount,
+      });
+    }
+
+    if (action === 'updateSubscriberStatus') {
+      var stSheet = getOrCreateSheet('Subscribers');
+      var targetEmail = String(payload.email || '').trim().toLowerCase();
+      var nextStatus = String(payload.status || 'unsubscribed').trim().toLowerCase();
+      if (!targetEmail) {
+        return jsonResponse({ ok: false, error: 'Missing email' });
+      }
+      var stLastRow = stSheet.getLastRow();
+      if (stLastRow >= 2) {
+        var stVals = stSheet
+          .getRange(2, 1, stLastRow - 1, SHEET_SCHEMAS.Subscribers.length)
+          .getValues();
+        for (var sr = 0; sr < stVals.length; sr++) {
+          if (String(stVals[sr][0] || '').trim().toLowerCase() === targetEmail) {
+            stSheet.getRange(sr + 2, 3).setValue(nextStatus);
+            return jsonResponse({ ok: true, updated: true, email: targetEmail, status: nextStatus });
+          }
+        }
+      }
+      return jsonResponse({ ok: true, updated: false, email: targetEmail });
+    }
+
+    if (action === 'deleteSubscriber') {
+      var dsSheet = getOrCreateSheet('Subscribers');
+      var delEmail = String(payload.email || '').trim().toLowerCase();
+      if (!delEmail) {
+        return jsonResponse({ ok: false, error: 'Missing email' });
+      }
+      var dsLastRow = dsSheet.getLastRow();
+      if (dsLastRow >= 2) {
+        var dsEmails = dsSheet.getRange(2, 1, dsLastRow - 1, 1).getValues();
+        for (var de = 0; de < dsEmails.length; de++) {
+          if (String(dsEmails[de][0] || '').trim().toLowerCase() === delEmail) {
+            dsSheet.deleteRow(de + 2);
+            return jsonResponse({ ok: true, deleted: true });
+          }
+        }
+      }
+      return jsonResponse({ ok: true, deleted: false });
+    }
+
+    // -----------------------------------------------------------------------
+    // Email_Campaigns Tab
+    // -----------------------------------------------------------------------
+    if (action === 'listCampaigns') {
+      var campSheet = getOrCreateSheet('Email_Campaigns');
+      var cLastRow = campSheet.getLastRow();
+      if (cLastRow < 2) {
+        return jsonResponse({ ok: true, campaigns: [] });
+      }
+      var cVals = campSheet
+        .getRange(2, 1, cLastRow - 1, SHEET_SCHEMAS.Email_Campaigns.length)
+        .getValues();
+      var camps = [];
+      for (var c = 0; c < cVals.length; c++) {
+        if (cVals[c][0]) {
+          camps.push(rowToGenericObj(SHEET_SCHEMAS.Email_Campaigns, cVals[c]));
+        }
+      }
+      return jsonResponse({ ok: true, campaigns: camps });
+    }
+
+    if (action === 'saveCampaign') {
+      var scSheet = getOrCreateSheet('Email_Campaigns');
+      var cNow = new Date().toISOString();
+      var newCamp = {
+        id: payload.id || Utilities.getUuid(),
+        subject: payload.subject || '',
+        body: payload.body || '',
+        scheduled_at: payload.scheduled_at || '',
+        status: payload.status || 'draft',
+        total_recipients: String(payload.total_recipients || '0'),
+        sent_count: String(payload.sent_count || '0'),
+        last_sent_index: String(payload.last_sent_index || '0'),
+        daily_sent_count: String(payload.daily_sent_count || '0'),
+        daily_sent_date: payload.daily_sent_date || '',
+        created_at: payload.created_at || cNow,
+        updated_at: payload.updated_at || cNow,
+      };
+      scSheet.appendRow(genericObjToRow(SHEET_SCHEMAS.Email_Campaigns, newCamp));
+      return jsonResponse({ ok: true, campaign: newCamp });
+    }
+
+    if (action === 'updateCampaign') {
+      var ucSheet = getOrCreateSheet('Email_Campaigns');
+      var campId = String(payload.id || '');
+      if (!campId) {
+        return jsonResponse({ ok: false, error: 'Missing campaign id' });
+      }
+      var ucLastRow = ucSheet.getLastRow();
+      if (ucLastRow < 2) {
+        return jsonResponse({ ok: false, error: 'Campaign not found' });
+      }
+      var ucVals = ucSheet
+        .getRange(2, 1, ucLastRow - 1, SHEET_SCHEMAS.Email_Campaigns.length)
+        .getValues();
+      for (var ur = 0; ur < ucVals.length; ur++) {
+        if (String(ucVals[ur][0]) === campId) {
+          var existingCamp = rowToGenericObj(SHEET_SCHEMAS.Email_Campaigns, ucVals[ur]);
+          var mergedCamp = {
+            id: existingCamp.id,
+            subject: payload.subject !== undefined ? payload.subject : existingCamp.subject,
+            body: payload.body !== undefined ? payload.body : existingCamp.body,
+            scheduled_at:
+              payload.scheduled_at !== undefined ? payload.scheduled_at : existingCamp.scheduled_at,
+            status: payload.status !== undefined ? payload.status : existingCamp.status,
+            total_recipients:
+              payload.total_recipients !== undefined
+                ? String(payload.total_recipients)
+                : existingCamp.total_recipients,
+            sent_count:
+              payload.sent_count !== undefined
+                ? String(payload.sent_count)
+                : existingCamp.sent_count,
+            last_sent_index:
+              payload.last_sent_index !== undefined
+                ? String(payload.last_sent_index)
+                : existingCamp.last_sent_index,
+            daily_sent_count:
+              payload.daily_sent_count !== undefined
+                ? String(payload.daily_sent_count)
+                : existingCamp.daily_sent_count,
+            daily_sent_date:
+              payload.daily_sent_date !== undefined
+                ? payload.daily_sent_date
+                : existingCamp.daily_sent_date,
+            created_at: existingCamp.created_at,
+            updated_at: new Date().toISOString(),
+          };
+          ucSheet
+            .getRange(ur + 2, 1, 1, SHEET_SCHEMAS.Email_Campaigns.length)
+            .setValues([genericObjToRow(SHEET_SCHEMAS.Email_Campaigns, mergedCamp)]);
+          return jsonResponse({ ok: true, campaign: mergedCamp });
+        }
+      }
+      return jsonResponse({ ok: false, error: 'Campaign not found' });
     }
 
     return jsonResponse({ ok: false, error: 'Unknown action: ' + action });

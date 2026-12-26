@@ -343,27 +343,27 @@ function buildTemplate1OverlaySvg({ title, subtitle }) {
   const subText = subtitle || 'Medizinisches Studio · Zürich Bellevue';
 
   const headline = layoutTextBlock(headlineText, {
-    maxWidth: 940,
+    maxWidth: 916,
     maxLines: 2,
-    startFontSize: 52,
-    minFontSize: 26,
-    lineHeight: 1.18,
+    startFontSize: 58,
+    minFontSize: 30,
+    lineHeight: 1.16,
     isSerif: true,
     fontWeight: 600,
   });
 
   const sub = layoutTextBlock(subText, {
-    maxWidth: 660,
+    maxWidth: 640,
     maxLines: 1,
-    startFontSize: 24,
-    minFontSize: 16,
+    startFontSize: 26,
+    minFontSize: 18,
     lineHeight: 1.25,
     isSerif: false,
     fontWeight: 400,
   });
 
-  const headlineStartY = headline.lines.length === 1 ? 884 : 862;
-  const subStartY = Math.min(1022, headlineStartY + headline.lines.length * headline.lineHeightPx + 14);
+  const headlineStartY = headline.lines.length === 1 ? 886 : 860;
+  const subStartY = Math.min(1026, headlineStartY + headline.lines.length * headline.lineHeightPx + 14);
 
   return `<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1080">
   <!-- White outer frame borders around central photo (56, 56, 968, 738) -->
@@ -376,7 +376,7 @@ function buildTemplate1OverlaySvg({ title, subtitle }) {
   <!-- Solid Deep Graphite footer bar (~25% of canvas) -->
   <rect x="0" y="802" width="1080" height="278" fill="${COLORS.graphite}"/>
   ${renderSvgTextLines(headline.lines, {
-    x: 64,
+    x: 72,
     startY: headlineStartY,
     lineHeightPx: headline.lineHeightPx,
     fontSize: headline.fontSize,
@@ -386,7 +386,7 @@ function buildTemplate1OverlaySvg({ title, subtitle }) {
     anchor: 'start',
   })}
   ${renderSvgTextLines(sub.lines, {
-    x: 64,
+    x: 72,
     startY: subStartY,
     lineHeightPx: sub.lineHeightPx,
     fontSize: sub.fontSize,
@@ -395,7 +395,7 @@ function buildTemplate1OverlaySvg({ title, subtitle }) {
     fill: '#DCD9D4',
     anchor: 'start',
   })}
-  <text x="1016" y="1024" text-anchor="end" font-family="${SANS_STACK}" font-size="19" font-weight="600" letter-spacing="4.5" fill="${COLORS.white}">ALPHA KOSMETIK</text>
+  <text x="1008" y="1026" text-anchor="end" font-family="${SANS_STACK}" font-size="20" font-weight="600" letter-spacing="4.5" fill="${COLORS.white}">ALPHA KOSMETIK</text>
 </svg>`;
 }
 

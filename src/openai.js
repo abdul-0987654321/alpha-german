@@ -120,3 +120,63 @@ export async function generateCaption({ treatment = '', note = '', mediaType = '
     model: data.model || config.openai.model,
   };
 }
+
+export async function generateEmailNewsletter({ topic = '', note = '' } = {}) {
+  if (!config.openai.apiKey) {
+    throw new Error('Die automatische Texterstellung ist noch nicht eingerichtet (OPENAI_API_KEY fehlt).');
+  }
+
+  const cleanTopic = String(topic || '').trim();
+  const cleanNote = String(note || '').trim();
+
+  const userPrompt = [
+    'Erstellen Sie einen stilvollen, persönlichen Newsletter-Text für die Kundinnen und Kunden von Alpha Kosmetik (Zürich Bellevue).',
+    cleanTopic ? `Betreff / Thema: ${cleanTopic}` : 'Thema: Saisonaler Studio-Gruss & Einladung zu einer Verwöhnbehandlung.',
+    cleanNote ? `Hinweis der Salonleitung: ${cleanNote}` : '',
+    'Anforderungen:',
+    '- Formelle, herzliche Schweizer «Sie»-Anrede, luxuriös und ruhig (kein Spam, keine reisserischen Ausrufezeichen).',
+    '- Keine erfundenen Preise (nur oben verifizierte CHF-Preise nennen, falls relevant oder in der Notiz erwähnt).',
+    '- Geben Sie Ihre Antwort exakt als JSON zurück: {"subject": "...", "body": "..."}',
+    '- Im "body": 2–3 kurze Absätze plus eine ruhige Einladung zur Online-Terminbuchung auf https://alpha-kosmetik.ch/online-termine/. Keine Hashtags.',
+  ]
+    .filter(Boolean)
+    .join('\n');
+
+  const res = await fetch('https://api.openai.com/v1/chat/completions', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${config.openai.apiKey}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      model: config.openai.model,
+      temperature: 0.7,
+      max_tokens: 650,
+      response_format: { type: 'json_object' },
+      messages: [
+        { role: 'system', content: SYSTEM_PROMPT },
+        { role: 'user', content: userPrompt },
+      ],
+    }),
+    signal: AbortSignal.timeout(25000),
+  });
+
+  if (!res.ok) {
+    const errText = await res.text();
+    throw new Error(`OpenAI-Fehler (${res.status}): ${errText.slice(0, 200)}`);
+  }
+
+  const data = await res.json();
+  const rawContent = data?.choices?.[0]?.message?.content?.trim() || '{}';
+  let parsed = {};
+  try {
+    parsed = JSON.parse(rawContent);
+  } catch {
+    parsed = { subject: cleanTopic || 'Neuigkeiten von Alpha Kosmetik', body: rawContent };
+  }
+
+  return {
+    subject: String(parsed.subject || cleanTopic || 'Neuigkeiten von Alpha Kosmetik').trim(),
+    body: String(parsed.body || '').trim(),
+  };
+}

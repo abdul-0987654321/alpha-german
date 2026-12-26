@@ -1,43 +1,16 @@
-import nodemailer from 'nodemailer';
 import { config } from './config.js';
 
-let smtpTransporter = null;
 const sentNotifications = new Set();
 
-function getSmtpTransporter() {
-  if (!config.alerts.smtpUser || !config.alerts.smtpPass) return null;
-  if (!smtpTransporter) {
-    smtpTransporter = nodemailer.createTransport({
-      host: config.alerts.smtpHost || 'smtp.gmail.com',
-      port: Number(config.alerts.smtpPort) || 465,
-      secure: (Number(config.alerts.smtpPort) || 465) === 465,
-      auth: {
-        user: config.alerts.smtpUser,
-        pass: config.alerts.smtpPass,
-      },
-    });
-  }
-  return smtpTransporter;
-}
-
-export function isEmailJsConfigured() {
-  return Boolean(
-    config.alerts.emailjsServiceId &&
-      config.alerts.emailjsTemplateId &&
-      config.alerts.emailjsPublicKey
-  );
+export function isBrevoConfigured() {
+  return Boolean(config.email.brevoApiKey);
 }
 
 export function isEmailAlertsConfigured() {
-  return Boolean(
-    config.alerts.emailTo &&
-      (isEmailJsConfigured() ||
-        config.alerts.resendApiKey ||
-        (config.alerts.smtpUser && config.alerts.smtpPass))
-  );
+  return Boolean(config.email.brevoApiKey && config.email.alertEmailTo);
 }
 
-function escapeHtml(str) {
+export function escapeHtml(str) {
   return String(str || '')
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
@@ -63,6 +36,136 @@ function formatZurichTime(isoStr) {
   }
 }
 
+export function buildBrandedEmailHtml({
+  heading = '',
+  bodyHtml = '',
+  unsubscribeUrl = '',
+}) {
+  const safeHeading = heading
+    ? `<h2 style="margin:0 0 14px;font-family:Georgia,'Times New Roman',serif;font-size:24px;line-height:1.25;color:#2F3337;font-weight:600;">${escapeHtml(heading)}</h2>`
+    : '';
+
+  const unsubBlock = unsubscribeUrl
+    ? `<p style="margin:12px 0 0;font-size:12px;color:#6E7379;">Möchten Sie keine Mitteilungen mehr erhalten? <a href="${escapeHtml(unsubscribeUrl)}" style="color:#B8262E;text-decoration:underline;">Hier abmelden</a>.</p>`
+    : '';
+
+  return `<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+</head>
+<body style="margin:0;padding:0;background-color:#F7F5F2;font-family:Arial,Helvetica,sans-serif;color:#2F3337;">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color:#F7F5F2;padding:32px 14px;">
+    <tr>
+      <td align="center">
+        <table role="presentation" width="600" cellspacing="0" cellpadding="0" style="max-width:600px;width:100%;background-color:#FFFFFF;border:1px solid #E8E4DE;border-top:4px solid #B8262E;border-radius:12px;overflow:hidden;">
+          <tr>
+            <td style="padding:24px 28px;border-bottom:1px solid #EFECE7;background-color:#FFFFFF;">
+              <table role="presentation" cellspacing="0" cellpadding="0">
+                <tr>
+                  <td style="width:40px;height:40px;border-radius:50%;background-color:#2F3337;color:#FFFFFF;text-align:center;vertical-align:middle;font-family:Georgia,serif;font-size:21px;font-weight:bold;">
+                    A
+                  </td>
+                  <td style="padding-left:14px;">
+                    <div style="font-family:Georgia,'Times New Roman',serif;font-size:21px;font-weight:bold;color:#2F3337;line-height:1.15;">
+                      Alpha Kosmetik
+                    </div>
+                    <div style="font-size:11px;color:#6E7379;letter-spacing:1.2px;text-transform:uppercase;margin-top:2px;">
+                      Medizinisches Studio · Zürich Bellevue
+                    </div>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:28px;font-size:15px;line-height:1.65;color:#2F3337;">
+              ${safeHeading}
+              ${bodyHtml}
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:20px 28px;background-color:#F7F5F2;border-top:1px solid #EFECE7;font-size:12px;line-height:1.6;color:#5B6066;text-align:center;">
+              <div><strong>Alpha Kosmetik</strong> · Gottfried-Keller-Strasse 7, 8001 Zürich</div>
+              <div style="margin-top:4px;">
+                <a href="mailto:info@alpha-kosmetik.ch" style="color:#2F3337;text-decoration:none;">info@alpha-kosmetik.ch</a>
+                &nbsp;·&nbsp;
+                <a href="https://alpha-kosmetik.ch/online-termine/" style="color:#B8262E;text-decoration:underline;">Online Termin buchen</a>
+              </div>
+              ${unsubBlock}
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`;
+}
+
+export async function sendBrevoEmail({
+  toEmail,
+  toName = '',
+  subject,
+  htmlContent,
+  textContent = '',
+}) {
+  if (!config.email.brevoApiKey) {
+    const err = new Error('Brevo ist noch nicht konfiguriert (BREVO_API_KEY fehlt).');
+    err.status = 400;
+    throw err;
+  }
+  if (!toEmail) {
+    const err = new Error('Empfänger-E-Mail-Adresse fehlt.');
+    err.status = 400;
+    throw err;
+  }
+
+  const payload = {
+    sender: {
+      name: config.email.emailFromName || 'Alpha Kosmetik',
+      email: config.email.emailFrom || 'info@alpha-kosmetik.ch',
+    },
+    to: [
+      {
+        email: String(toEmail).trim(),
+        ...(toName ? { name: String(toName).trim() } : {}),
+      },
+    ],
+    subject: String(subject || 'Alpha Kosmetik'),
+    htmlContent,
+    ...(textContent ? { textContent } : {}),
+  };
+
+  const res = await fetch('https://api.brevo.com/v3/smtp/email', {
+    method: 'POST',
+    headers: {
+      'api-key': config.email.brevoApiKey,
+      'Content-Type': 'application/json',
+      Accept: 'application/json',
+    },
+    body: JSON.stringify(payload),
+    signal: AbortSignal.timeout(15000),
+  });
+
+  if (!res.ok) {
+    const raw = await res.text();
+    let detail = raw;
+    try {
+      const parsed = JSON.parse(raw);
+      detail = parsed.message || parsed.code || raw;
+    } catch {
+      // keep raw
+    }
+    const err = new Error(`Brevo-Fehler (${res.status}): ${detail}`);
+    err.status = res.status;
+    throw err;
+  }
+
+  return res.json().catch(() => ({ ok: true }));
+}
+
 function buildLinksHtml(platformLinks = {}) {
   const entries = Object.entries(platformLinks).filter(([, url]) => Boolean(url));
   if (entries.length === 0) return '';
@@ -70,116 +173,43 @@ function buildLinksHtml(platformLinks = {}) {
     .map(([plat, url]) => {
       const label =
         plat === 'instagram' ? 'Instagram' : plat === 'facebook' ? 'Facebook' : plat;
-      return `<li><strong>${escapeHtml(label)}:</strong> <a href="${escapeHtml(url)}">${escapeHtml(url)}</a></li>`;
+      return `<li><strong>${escapeHtml(label)}:</strong> <a href="${escapeHtml(url)}" style="color:#B8262E;">${escapeHtml(url)}</a></li>`;
     })
     .join('');
-  return `<p><strong>Direktlinks zum Beitrag:</strong></p><ul>${items}</ul>`;
+  return `<p style="margin:14px 0 6px;"><strong>Direktlinks zum Beitrag:</strong></p><ul style="margin:0 0 14px;padding-left:20px;">${items}</ul>`;
 }
 
-async function deliverEmail({ subject, html, textMessage = '' }) {
-  if (isEmailJsConfigured()) {
-    const body = {
-      service_id: config.alerts.emailjsServiceId,
-      template_id: config.alerts.emailjsTemplateId,
-      user_id: config.alerts.emailjsPublicKey,
-      ...(config.alerts.emailjsPrivateKey
-        ? { accessToken: config.alerts.emailjsPrivateKey }
-        : {}),
-      template_params: {
-        to_email: config.alerts.emailTo,
-        email: config.alerts.emailTo,
-        subject,
-        message: textMessage || subject,
-        html_message: html,
-        dashboard_url: config.appBaseUrl || 'https://alpha-german.onrender.com',
-      },
-    };
-
-    const res = await fetch('https://api.emailjs.com/api/v1.0/email/send', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify(body),
-      signal: AbortSignal.timeout(12000),
-    });
-
-    if (!res.ok) {
-      const errText = await res.text();
-      throw new Error(`EmailJS (${res.status}): ${errText}`);
-    }
-    return;
+export async function sendTestAdminEmail(overrideEmail = '') {
+  if (!isBrevoConfigured()) {
+    const err = new Error('Bitte setzen Sie BREVO_API_KEY in Render.');
+    err.status = 400;
+    throw err;
   }
-
-  const transporter = getSmtpTransporter();
-  if (transporter) {
-    await transporter.sendMail({
-      from: `Alpha Kosmetik Studio <${config.alerts.smtpUser}>`,
-      to: config.alerts.emailTo,
-      subject,
-      html,
-    });
-    return;
-  }
-
-  if (config.alerts.resendApiKey) {
-    const res = await fetch('https://api.resend.com/emails', {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${config.alerts.resendApiKey}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        from: config.alerts.resendFrom,
-        to: [config.alerts.emailTo],
-        subject,
-        html,
-      }),
-      signal: AbortSignal.timeout(10000),
-    });
-
-    if (!res.ok) {
-      const text = await res.text();
-      let msg = text;
-      try {
-        const parsed = JSON.parse(text);
-        msg = parsed.message || parsed.error || text;
-      } catch {
-        // keep raw
-      }
-      throw new Error(`Resend (${res.status}): ${msg}`);
-    }
-    return;
-  }
-
-  throw new Error('E-Mail-Versand ist noch nicht konfiguriert.');
-}
-
-export async function sendTestAdminEmail() {
-  if (!isEmailAlertsConfigured()) {
-    const err = new Error(
-      'Bitte setzen Sie EmailJS (EMAILJS_SERVICE_ID, EMAILJS_TEMPLATE_ID, EMAILJS_PUBLIC_KEY) und ALERT_EMAIL_TO in Render.'
-    );
+  const targetEmail = String(overrideEmail || config.email.alertEmailTo || '').trim();
+  if (!targetEmail) {
+    const err = new Error('Bitte geben Sie eine Empfänger-E-Mail-Adresse ein oder setzen Sie ALERT_EMAIL_TO in Render.');
     err.status = 400;
     throw err;
   }
 
   const dashboardUrl = config.appBaseUrl || 'https://alpha-german.onrender.com';
-  const plain = `Alpha Kosmetik: Ihre E-Mail-Benachrichtigungen sind aktiv. Dashboard: ${dashboardUrl}`;
-  await deliverEmail({
-    subject: 'Alpha Kosmetik: Test-Benachrichtigung funktioniert',
-    textMessage: plain,
-    html: `
-      <div style="font-family: Arial, sans-serif; color: #221E1B; line-height: 1.55; max-width: 600px;">
-        <h2 style="color: #8B1A1A;">Alpha Kosmetik E-Mail-Benachrichtigung</h2>
-        <p>Ihre Benachrichtigungen sind aktiv. Sie erhalten ab sofort automatisch eine kurze E-Mail, sobald ein Beitrag auf Instagram oder Facebook veröffentlicht wurde.</p>
-        <p style="margin-top: 18px;">
-          <a href="${escapeHtml(dashboardUrl)}" style="background:#8B1A1A;color:#fff;padding:10px 16px;border-radius:6px;text-decoration:none;display:inline-block;">
-            Dashboard öffnen
-          </a>
-        </p>
-      </div>
+  const htmlContent = buildBrandedEmailHtml({
+    heading: 'Brevo E-Mail-Benachrichtigung aktiv',
+    bodyHtml: `
+      <p style="margin:0 0 14px;">Ihre E-Mail-Zustellung über <strong>Brevo</strong> ist erfolgreich eingerichtet. Sie erhalten ab sofort automatisch eine Mitteilung, sobald ein Beitrag auf Instagram oder Facebook veröffentlicht wird oder ein Fehler auftritt.</p>
+      <p style="margin:20px 0 0;">
+        <a href="${escapeHtml(dashboardUrl)}" style="background:#2F3337;color:#FFFFFF;padding:11px 18px;border-radius:6px;text-decoration:none;display:inline-block;font-weight:600;">
+          Dashboard öffnen
+        </a>
+      </p>
     `,
+  });
+
+  await sendBrevoEmail({
+    toEmail: targetEmail,
+    subject: 'Alpha Kosmetik: Test-E-Mail funktioniert',
+    htmlContent,
+    textContent: `Alpha Kosmetik: Ihre E-Mail-Zustellung über Brevo funktioniert. Dashboard: ${dashboardUrl}`,
   });
 }
 
@@ -198,7 +228,7 @@ export async function sendAdminPostNotification({ post, eventKind, errorMessage 
   const platformsText = (post.platforms || [])
     .map((p) => (p === 'instagram' ? 'Instagram' : p === 'facebook' ? 'Facebook' : p))
     .join(', ');
-  const preview = escapeHtml((post.caption || '').slice(0, 240));
+  const preview = escapeHtml((post.caption || '').slice(0, 260));
   const dashboardUrl = config.appBaseUrl || 'https://alpha-german.onrender.com';
 
   let subject = 'Alpha Kosmetik: Aktualisierung zu Ihrem Beitrag';
@@ -227,43 +257,49 @@ export async function sendAdminPostNotification({ post, eventKind, errorMessage 
   const linksHtml = buildLinksHtml(post.platformLinks || {});
   const errHtml =
     errorMessage || post.errorMessage
-      ? `<p style="color:#8B1A1A;"><strong>Hinweis:</strong> ${escapeHtml(errorMessage || post.errorMessage)}</p>`
+      ? `<p style="color:#B8262E;margin:12px 0;"><strong>Hinweis:</strong> ${escapeHtml(errorMessage || post.errorMessage)}</p>`
       : '';
 
-  const html = `
-    <div style="font-family: Arial, sans-serif; color: #221E1B; line-height: 1.55; max-width: 600px;">
-      <h2 style="color: #8B1A1A; margin-bottom: 8px;">${heading}</h2>
-      <p>${intro}</p>
-      <p><strong>Kanäle:</strong> ${escapeHtml(platformsText || 'Instagram / Facebook')}</p>
+  const htmlContent = buildBrandedEmailHtml({
+    heading,
+    bodyHtml: `
+      <p style="margin:0 0 12px;">${intro}</p>
+      <p style="margin:0 0 12px;"><strong>Kanäle:</strong> ${escapeHtml(platformsText || 'Instagram / Facebook')}</p>
       ${linksHtml}
       ${errHtml}
-      <p><strong>Textvorschau:</strong><br/>${preview}</p>
-      <p style="margin-top: 20px;">
-        <a href="${escapeHtml(dashboardUrl)}" style="background:#8B1A1A;color:#fff;padding:10px 16px;border-radius:6px;text-decoration:none;display:inline-block;">
+      <p style="margin:12px 0 6px;"><strong>Textvorschau:</strong></p>
+      <p style="margin:0 0 18px;padding:12px 14px;background:#F7F5F2;border-radius:8px;color:#2F3337;">${preview}</p>
+      <p style="margin:0;">
+        <a href="${escapeHtml(dashboardUrl)}" style="background:#2F3337;color:#FFFFFF;padding:11px 18px;border-radius:6px;text-decoration:none;display:inline-block;font-weight:600;">
           Dashboard öffnen
         </a>
       </p>
-    </div>
-  `;
+    `,
+  });
 
   const plainLinks = Object.entries(post.platformLinks || {})
     .filter(([, u]) => Boolean(u))
     .map(([p, u]) => `${p}: ${u}`)
     .join('\n');
-  const plainText = [
+  const textContent = [
     heading,
     `Kanäle: ${platformsText || 'Instagram / Facebook'}`,
     plainLinks,
     errorMessage || post.errorMessage || '',
-    `Text: ${(post.caption || '').slice(0, 240)}`,
+    `Text: ${(post.caption || '').slice(0, 260)}`,
     `Dashboard: ${dashboardUrl}`,
   ]
     .filter(Boolean)
     .join('\n\n');
 
   try {
-    await deliverEmail({ subject, html, textMessage: plainText });
+    await sendBrevoEmail({
+      toEmail: config.email.alertEmailTo,
+      subject,
+      htmlContent,
+      textContent,
+    });
   } catch (err) {
-    console.error('[Notify] Admin-E-Mail fehlgeschlagen:', err.message);
+    console.error('[Brevo Notify] Admin-E-Mail fehlgeschlagen:', err.message);
   }
 }

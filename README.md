@@ -91,12 +91,10 @@ Ein schlankes, deutschsprachiges Social-Media-Dashboard für **Alpha Kosmetik** 
 | `CANVA_BRAND_TEMPLATE_ID` | `EAHd_QML3bk` |
 | `GOOGLE_SHEET_SCRIPT_URL` | URL der bereitgestellten Google Apps Script Web App |
 | `GOOGLE_SHEET_SECRET` | Wert der Script-Eigenschaft `API_SECRET` |
-| `EMAILJS_SERVICE_ID` / `EMAILJS_TEMPLATE_ID` | Optional: EmailJS Service & Template ID für Admin-E-Mails |
-| `EMAILJS_PUBLIC_KEY` / `EMAILJS_PRIVATE_KEY` | Optional: EmailJS Public & Private Key (in EmailJS *Allow non-browser API* aktivieren) |
-| `RESEND_API_KEY` | Optional: Resend API-Key für Admin-Benachrichtigungen |
-| `SMTP_HOST` / `SMTP_PORT` | Optional: SMTP-Server (Standard `smtp.gmail.com` / `465`) |
-| `SMTP_USER` / `SMTP_PASS` | Optional: Gmail-Adresse + 16-stelliges Google App-Passwort für automatische Admin-E-Mails |
-| `ALERT_EMAIL_TO` | Optional: Empfänger-E-Mail des Admins (bei veröffentlichten & fehlgeschlagenen Beiträgen) |
+| `BREVO_API_KEY` | Brevo REST API-Schlüssel für Benachrichtigungen & Newsletter |
+| `EMAIL_FROM` / `EMAIL_FROM_NAME` | Absender (`info@alpha-kosmetik.ch` / `Alpha Kosmetik`) |
+| `DAILY_EMAIL_LIMIT` | Tageslimit für E-Mail-Kampagnen (Standard: `300`) |
+| `ALERT_EMAIL_TO` | Empfänger-E-Mail für Beitrags-Benachrichtigungen & Test-E-Mails |
 
 ## Wichtige URLs nach dem Render-Deployment registrieren
 

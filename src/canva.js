@@ -301,17 +301,18 @@ export async function listBrandTemplates() {
     items = Array.isArray(allRes.items) ? allRes.items : [];
   }
 
-  const templates = items.map((item) => ({
-    id: item.id,
-    title: item.title || item.id,
-    thumbnailUrl: item.thumbnail?.url || '',
-    viewUrl: item.view_url || '',
-  }));
+  const templates = items
+    .filter((item) => item && item.id && String(item.title || '').trim())
+    .map((item) => ({
+      id: String(item.id).trim(),
+      title: String(item.title).trim(),
+      thumbnailUrl: item.thumbnail?.url || '',
+      viewUrl: item.view_url || '',
+    }));
 
   return {
     configured: true,
     connected: true,
-    defaultTemplateId: config.canva.brandTemplateId,
     templates,
   };
 }

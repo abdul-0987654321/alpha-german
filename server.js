@@ -30,8 +30,15 @@ import {
   deletePost,
   hasPersistedWebhookEvent,
   recordPersistedWebhookEvent,
+  listSubscribers,
+  upsertSubscribers,
+  updateSubscriberStatus,
+  deleteSubscriber,
+  listCampaigns,
+  createCampaign,
+  updateCampaign,
 } from './src/store.js';
-import { generateCaption } from './src/openai.js';
+import { generateCaption, generateEmailNewsletter } from './src/openai.js';
 import {
   createPresignedUpload,
   getAccounts,
@@ -46,10 +53,21 @@ import {
   sendFailureAlertEmail,
 } from './src/zernio.js';
 import {
+  isBrevoConfigured,
   sendAdminPostNotification,
   sendTestAdminEmail,
   isEmailAlertsConfigured,
+  escapeHtml,
 } from './src/notify.js';
+import {
+  seedSubscribersFromCsv,
+  parseSubscriberCsvText,
+  isValidImportEmail,
+  sendCampaignTestEmail,
+  getTodayDailyStats,
+  processDueEmailCampaigns,
+  startEmailCampaignScheduler,
+} from './src/emailCampaigns.js';
 import {
   isCanvaConfigured,
   createPkcePair,
@@ -205,6 +223,41 @@ app.get('/login', (req, res) => {
 app.post('/api/login', handleLogin);
 app.post('/api/logout', handleLogout);
 
+// Public Swiss DSG / GDPR one-click unsubscribe endpoint
+app.get('/api/email/unsubscribe', async (req, res) => {
+  const email = String(req.query?.email || '').trim().toLowerCase();
+  if (email && email.includes('@')) {
+    try {
+      await updateSubscriberStatus(email, 'unsubscribed');
+    } catch (err) {
+      console.error('[Unsubscribe] Fehler:', err.message);
+    }
+  }
+
+  const safeEmailText = email ? `<p style="margin:0 0 16px;color:#5B6066;font-size:14px;">E-Mail-Adresse: <strong>${escapeHtml(email)}</strong></p>` : '';
+  res.status(200).send(`<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Abmeldung bestätigt · Alpha Kosmetik</title>
+</head>
+<body style="margin:0;padding:40px 16px;background:#F7F5F2;font-family:Arial,Helvetica,sans-serif;color:#2F3337;">
+  <main style="max-width:520px;margin:40px auto;background:#FFFFFF;border:1px solid #E8E4DE;border-top:4px solid #B8262E;border-radius:14px;padding:34px 28px;text-align:center;">
+    <div style="width:48px;height:48px;line-height:48px;border-radius:50%;background:#2F3337;color:#FFFFFF;font-family:Georgia,serif;font-size:24px;font-weight:bold;margin:0 auto 16px;">A</div>
+    <h1 style="margin:0 0 12px;font-family:Georgia,serif;font-size:28px;color:#2F3337;">Sie wurden erfolgreich abgemeldet.</h1>
+    ${safeEmailText}
+    <p style="margin:0 0 22px;font-size:15px;line-height:1.6;color:#5B6066;">
+      Sie erhalten ab sofort keine Newsletter-Mitteilungen mehr von Alpha Kosmetik.
+    </p>
+    <a href="https://alpha-kosmetik.ch/" style="display:inline-block;padding:10px 18px;border-radius:8px;background:#2F3337;color:#FFFFFF;text-decoration:none;font-size:14px;font-weight:600;">
+      Zur Website alpha-kosmetik.ch
+    </a>
+  </main>
+</body>
+</html>`);
+});
+
 // ---------------------------------------------------------------------------
 // 4. Protected UI & Static Assets
 // ---------------------------------------------------------------------------
@@ -240,7 +293,11 @@ app.get('/api/status', async (req, res) => {
       storage,
       alerts: {
         configured: isEmailAlertsConfigured(),
-        emailTo: config.alerts.emailTo || '',
+        brevoConfigured: isBrevoConfigured(),
+        provider: 'brevo',
+        emailFrom: config.email.emailFrom,
+        dailyLimit: config.email.dailyLimit,
+        emailTo: config.email.alertEmailTo || '',
       },
     });
   } catch (err) {
@@ -250,7 +307,7 @@ app.get('/api/status', async (req, res) => {
 
 app.post('/api/alerts/test', async (req, res) => {
   try {
-    await sendTestAdminEmail();
+    await sendTestAdminEmail(req.body?.email || '');
     res.json({ ok: true });
   } catch (err) {
     res.status(err.status || 500).json({
@@ -784,6 +841,208 @@ app.get('/api/poster/preview/:posterId', (req, res) => {
   return res.send(item.buffer);
 });
 
+// ---------------------------------------------------------------------------
+// 8. Email Campaign & Subscribers Routes (Brevo 300/day Auto-Batch)
+// ---------------------------------------------------------------------------
+app.get('/api/email/subscribers', async (req, res) => {
+  try {
+    await seedSubscribersFromCsv();
+    const subscribers = await listSubscribers();
+    const activeCount = subscribers.filter((s) => s.status === 'active').length;
+    const unsubscribedCount = subscribers.filter((s) => s.status === 'unsubscribed').length;
+    res.json({
+      subscribers,
+      activeCount,
+      unsubscribedCount,
+      totalCount: subscribers.length,
+    });
+  } catch (err) {
+    res.status(500).json({
+      error: `Abonnenten konnten nicht geladen werden: ${err.message}`,
+    });
+  }
+});
+
+app.post('/api/email/subscribers', async (req, res) => {
+  try {
+    const email = String(req.body?.email || '').trim().toLowerCase();
+    const name = String(req.body?.name || '').trim();
+    if (!isValidImportEmail(email)) {
+      return res.status(400).json({ error: 'Bitte geben Sie eine gültige E-Mail-Adresse ein.' });
+    }
+    const result = await upsertSubscribers(
+      [{ email, name, status: 'active', added_at: new Date().toISOString().slice(0, 10) }],
+      { preserveExisting: false }
+    );
+    res.status(201).json(result);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post('/api/email/subscribers/import', upload.single('file'), async (req, res) => {
+  try {
+    let rawText = '';
+    if (req.file?.buffer) {
+      rawText = req.file.buffer.toString('utf8');
+    } else if (typeof req.body?.csvText === 'string') {
+      rawText = req.body.csvText;
+    }
+
+    if (!rawText.trim()) {
+      return res.status(400).json({ error: 'Bitte wählen Sie eine CSV-Datei aus oder fügen Sie E-Mail-Adressen ein.' });
+    }
+
+    const parsed = parseSubscriberCsvText(rawText);
+    if (parsed.length === 0) {
+      return res.status(400).json({ error: 'Keine gültigen E-Mail-Adressen gefunden.' });
+    }
+
+    let totalAdded = 0;
+    let totalSkipped = 0;
+    for (let i = 0; i < parsed.length; i += 350) {
+      const chunk = parsed.slice(i, i + 350);
+      const r = await upsertSubscribers(chunk, { preserveExisting: true });
+      totalAdded += r.added;
+      totalSkipped += r.skipped;
+    }
+
+    res.json({
+      parsedCount: parsed.length,
+      added: totalAdded,
+      skipped: totalSkipped,
+    });
+  } catch (err) {
+    res.status(500).json({ error: `Import fehlgeschlagen: ${err.message}` });
+  }
+});
+
+app.delete('/api/email/subscribers', async (req, res) => {
+  try {
+    const email = String(req.body?.email || req.query?.email || '').trim().toLowerCase();
+    if (!email) {
+      return res.status(400).json({ error: 'E-Mail-Adresse fehlt.' });
+    }
+    const deleted = await deleteSubscriber(email);
+    res.json({ ok: true, deleted });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.get('/api/email/campaigns', async (req, res) => {
+  try {
+    await seedSubscribersFromCsv();
+    const [campaigns, subscribers] = await Promise.all([
+      listCampaigns(),
+      listSubscribers(),
+    ]);
+    const activeCount = subscribers.filter((s) => s.status === 'active').length;
+    res.json({
+      campaigns,
+      dailyStats: getTodayDailyStats(campaigns),
+      activeSubscribersCount: activeCount,
+      brevoConfigured: isBrevoConfigured(),
+      defaultAlertEmail: config.email.alertEmailTo || '',
+    });
+  } catch (err) {
+    res.status(500).json({
+      error: `Kampagnen konnten nicht geladen werden: ${err.message}`,
+    });
+  }
+});
+
+app.post('/api/email/campaigns/ai', async (req, res) => {
+  try {
+    const { topic, note } = req.body || {};
+    const result = await generateEmailNewsletter({ topic, note });
+    res.json(result);
+  } catch (err) {
+    res.status(err.status || 400).json({ error: err.message });
+  }
+});
+
+app.post('/api/email/test', async (req, res) => {
+  try {
+    const { subject, body, testEmail } = req.body || {};
+    await sendCampaignTestEmail({ subject, body, testEmail });
+    res.json({ ok: true });
+  } catch (err) {
+    res.status(err.status || 500).json({
+      error: err.message || 'Test-E-Mail konnte nicht gesendet werden.',
+    });
+  }
+});
+
+app.post('/api/email/campaigns', async (req, res) => {
+  try {
+    if (!isBrevoConfigured()) {
+      return res.status(400).json({
+        error: 'Brevo ist noch nicht konfiguriert (BREVO_API_KEY fehlt).',
+      });
+    }
+
+    const subject = String(req.body?.subject || '').trim();
+    const body = String(req.body?.body || '').trim();
+    const mode = req.body?.mode === 'schedule' ? 'schedule' : 'now';
+    const scheduledAt = mode === 'schedule' ? String(req.body?.scheduled_at || '').trim() : '';
+
+    if (!subject) {
+      return res.status(400).json({ error: 'Bitte geben Sie einen Betreff ein.' });
+    }
+    if (!body) {
+      return res.status(400).json({ error: 'Bitte geben Sie eine Nachricht ein.' });
+    }
+    if (mode === 'schedule' && !scheduledAt) {
+      return res.status(400).json({ error: 'Bitte wählen Sie Datum und Uhrzeit für den Versand.' });
+    }
+
+    await seedSubscribersFromCsv();
+    const subscribers = await listSubscribers();
+    const activeCount = subscribers.filter((s) => s.status === 'active').length;
+
+    const campaign = await createCampaign({
+      subject,
+      body,
+      scheduled_at: scheduledAt,
+      status: mode === 'schedule' ? 'scheduled' : 'sending',
+      total_recipients: activeCount,
+      sent_count: 0,
+      last_sent_index: 0,
+      daily_sent_count: 0,
+      daily_sent_date: '',
+    });
+
+    if (mode === 'now') {
+      // Run asynchronously so 300-email batch never hits Render's HTTP request timeout
+      processDueEmailCampaigns({ targetCampaignId: campaign.id }).catch((err) => {
+        console.error('[Email Campaign] Background send error:', err.message);
+      });
+    }
+
+    res.status(201).json({ campaign });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post('/api/email/campaigns/:id/send', async (req, res) => {
+  try {
+    if (!isBrevoConfigured()) {
+      return res.status(400).json({
+        error: 'Brevo ist noch nicht konfiguriert (BREVO_API_KEY fehlt).',
+      });
+    }
+    await updateCampaign(req.params.id, { status: 'sending', scheduled_at: '' });
+    processDueEmailCampaigns({ targetCampaignId: req.params.id }).catch((err) => {
+      console.error('[Email Campaign] Manual trigger error:', err.message);
+    });
+    res.json({ ok: true });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 // Error handler for Multer / unexpected errors
 app.use((err, req, res, next) => {
   if (err instanceof multer.MulterError) {
@@ -801,4 +1060,8 @@ app.listen(config.port, () => {
   logStartupDiagnostics();
   startSelfPing();
   startScheduledPostWatcher();
+  startEmailCampaignScheduler();
+  seedSubscribersFromCsv().catch((err) => {
+    console.warn('[Subscribers] Startup seed warning:', err.message);
+  });
 });

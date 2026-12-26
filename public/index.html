@@ -27,6 +27,7 @@
         <nav class="nav-tabs" aria-label="Hauptnavigation">
           <button type="button" class="nav-tab active" data-tab="erstellen" data-i18n="navCreate">Beitrag erstellen</button>
           <button type="button" class="nav-tab" data-tab="verlauf" data-i18n="navHistory">Geplant &amp; Verlauf</button>
+          <button type="button" class="nav-tab" data-tab="email" data-i18n="navEmail">E-Mail</button>
           <button type="button" class="nav-tab" data-tab="einstellungen" data-i18n="navSettings">Einstellungen</button>
         </nav>
 
@@ -108,9 +109,6 @@
                       <option value="builtin:1">Vorlage 1 – Minimaler Rahmen</option>
                       <option value="builtin:9">Vorlage 9 – Magazin-Stil</option>
                       <option value="builtin:3">Vorlage 3 – Dunkler Luxus (Graphit)</option>
-                    </optgroup>
-                    <optgroup label="Canva Pro Vorlagen">
-                      <option value="EAHd_QML3bk">Canva Standard-Vorlage (EAHd_QML3bk)</option>
                     </optgroup>
                   </select>
                 </div>
@@ -312,7 +310,163 @@
     </section>
 
     <!-- ================================================================ -->
-    <!-- TAB 3: EINSTELLUNGEN                                             -->
+    <!-- TAB 3: E-MAIL KAMPAGNEN & ABONNENTEN                             -->
+    <!-- ================================================================ -->
+    <section id="tab-email" class="tab-panel">
+      <div class="section-head">
+        <h2 data-i18n="emailTabHeading">E-Mail-Kampagnen</h2>
+        <div class="section-head-actions">
+          <span id="emailDailyLimitBadge" class="stat-pill">Brevo: 300 / Tag</span>
+          <button type="button" id="refreshEmailTabBtn" class="btn btn-secondary" data-i18n="refreshBtn">
+            Aktualisieren
+          </button>
+        </div>
+      </div>
+
+      <div class="email-grid">
+        <!-- LEFT: CAMPAIGN COMPOSER & HISTORY -->
+        <div class="steps-column">
+          <div class="card">
+            <div class="step-header">
+              <span class="step-badge">&#9993;</span>
+              <div>
+                <h2 class="step-title" data-i18n="campaignComposeTitle">Newsletter verfassen</h2>
+                <p class="step-subtitle" data-i18n="campaignComposeSub">Versand automatisch im Tageslimit (max. 300/Tag über Brevo, Rest folgt automatisch am nächsten Tag).</p>
+              </div>
+            </div>
+
+            <div class="field">
+              <label class="field-label" for="emailSubjectInput" data-i18n="emailSubjectLabel">Betreff</label>
+              <input
+                id="emailSubjectInput"
+                type="text"
+                class="input"
+                placeholder="z. B. Frühlingsangebote bei Alpha Kosmetik"
+                data-i18n-placeholder="emailSubjectPlaceholder"
+              />
+            </div>
+
+            <div class="field">
+              <button type="button" id="generateEmailAiBtn" class="btn btn-secondary btn-full" data-i18n="emailAiBtn">
+                KI-Text erstellen
+              </button>
+            </div>
+
+            <div class="field">
+              <label class="field-label" for="emailBodyInput" data-i18n="emailBodyLabel">Nachricht (formelle «Sie»-Anrede)</label>
+              <textarea
+                id="emailBodyInput"
+                class="textarea"
+                placeholder="Schreiben Sie Ihre Nachricht an Ihre Kundinnen und Kunden…"
+                data-i18n-placeholder="emailBodyPlaceholder"
+              ></textarea>
+            </div>
+
+            <div class="schedule-fields visible" style="margin-top: 12px;">
+              <div>
+                <label class="field-label" for="emailScheduleDateInput" data-i18n="dateLabel">Datum (für Planen)</label>
+                <input id="emailScheduleDateInput" type="date" class="input" />
+              </div>
+              <div>
+                <label class="field-label" for="emailScheduleTimeInput" data-i18n="timeLabel">Uhrzeit</label>
+                <input id="emailScheduleTimeInput" type="time" class="input" />
+              </div>
+              <div class="schedule-tz-note" data-i18n="timezoneNote">Zeitzone: Schweiz (Europe/Zurich)</div>
+            </div>
+
+            <div class="field">
+              <label class="field-label" for="emailTestAddressInput" data-i18n="emailTestLabel">Test-Empfänger (optional, Standard: Admin-E-Mail)</label>
+              <input
+                id="emailTestAddressInput"
+                type="email"
+                class="input"
+                placeholder="z. B. info@alpha-kosmetik.ch"
+              />
+            </div>
+
+            <div class="btn-row" style="margin-top: 14px;">
+              <button type="button" id="sendCampaignTestBtn" class="btn btn-secondary" data-i18n="emailTestBtn">
+                Test-E-Mail senden
+              </button>
+              <button type="button" id="scheduleCampaignBtn" class="btn btn-secondary" data-i18n="emailScheduleBtn">
+                Planen
+              </button>
+              <button type="button" id="sendCampaignNowBtn" class="btn btn-primary" data-i18n="emailSendNowBtn">
+                Jetzt senden
+              </button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="step-header">
+              <span class="step-badge">&#128202;</span>
+              <div>
+                <h2 class="step-title" data-i18n="campaignHistoryTitle">Kampagnen-Verlauf</h2>
+                <p class="step-subtitle" data-i18n="campaignHistorySub">Live-Fortschritt und automatische Tages-Batches.</p>
+              </div>
+            </div>
+            <div id="campaignsList"></div>
+          </div>
+        </div>
+
+        <!-- RIGHT: SUBSCRIBERS MANAGEMENT -->
+        <div class="steps-column">
+          <div class="card">
+            <div class="step-header">
+              <span class="step-badge">&#128101;</span>
+              <div>
+                <h2 class="step-title" data-i18n="subscribersTitle">Abonnenten</h2>
+                <p class="step-subtitle" data-i18n="subscribersSub">Alle aktiven Kontakte erhalten Newsletter mit Abmeldelink.</p>
+              </div>
+            </div>
+
+            <div class="stats-pills">
+              <span id="subActivePill" class="stat-pill active-count">Aktiv: 0</span>
+              <span id="subUnsubPill" class="stat-pill">Abgemeldet: 0</span>
+            </div>
+
+            <div class="field">
+              <label class="field-label" data-i18n="addSubLabel">Einzelnen Kontakt hinzufügen</label>
+              <div class="inline-add-row">
+                <input id="newSubEmailInput" type="email" class="input" placeholder="E-Mail-Adresse" data-i18n-placeholder="subEmailPlaceholder" />
+                <input id="newSubNameInput" type="text" class="input" placeholder="Name (optional)" data-i18n-placeholder="subNamePlaceholder" />
+                <button type="button" id="addSubscriberBtn" class="btn btn-primary" data-i18n="addBtn">Hinzufügen</button>
+              </div>
+            </div>
+
+            <div class="field" style="margin-top: 14px;">
+              <label class="field-label" for="subCsvFileInput" data-i18n="importCsvLabel">CSV-Datei hochladen oder E-Mails einfügen</label>
+              <input id="subCsvFileInput" type="file" accept=".csv,text/csv,text/plain" class="input" style="margin-bottom: 8px;" />
+              <textarea
+                id="subBulkPasteInput"
+                class="textarea"
+                style="min-height: 78px;"
+                placeholder="Oder E-Mails / CSV-Zeilen hier einfügen…"
+                data-i18n-placeholder="subBulkPlaceholder"
+              ></textarea>
+              <button type="button" id="importSubscribersBtn" class="btn btn-secondary btn-full" style="margin-top: 8px;" data-i18n="importCsvBtn">
+                Kontakte importieren (mit Duplikat-Schutz)
+              </button>
+            </div>
+
+            <div class="field" style="margin-top: 14px;">
+              <input
+                id="subSearchInput"
+                type="search"
+                class="input"
+                placeholder="Abonnenten suchen…"
+                data-i18n-placeholder="subSearchPlaceholder"
+              />
+            </div>
+
+            <div id="subscribersList" class="subscribers-scroll"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================================================================ -->
+    <!-- TAB 4: EINSTELLUNGEN                                             -->
     <!-- ================================================================ -->
     <section id="tab-einstellungen" class="tab-panel">
       <div class="section-head">
@@ -384,11 +538,11 @@
           </div>
         </div>
 
-        <!-- Admin E-Mail-Benachrichtigungen -->
+        <!-- Brevo E-Mail-Benachrichtigungen -->
         <div class="status-card">
           <div>
             <div class="status-card-head">
-              <h3 data-i18n="alertsHeading">E-Mail-Benachrichtigung</h3>
+              <h3 data-i18n="alertsHeading">Brevo E-Mail</h3>
               <span id="alertsStatusPill" class="pill-dot disconnected">Wird geprüft</span>
             </div>
             <p id="alertsStatusDetail" class="status-detail" style="margin-top: 10px;">
