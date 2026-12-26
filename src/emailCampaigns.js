@@ -12,6 +12,7 @@ import {
   isBrevoConfigured,
   sendBrevoEmail,
   buildBrandedEmailHtml,
+  buildPersonalCampaignEmail,
   escapeHtml,
 } from './notify.js';
 
@@ -173,32 +174,6 @@ export async function seedSubscribersFromCsv() {
   return seedPromise;
 }
 
-export function formatCampaignBodyHtml(rawBody, subscriberName = '') {
-  const text = String(rawBody || '').trim();
-  const greeting = subscriberName
-    ? `<p style="margin:0 0 14px;">Guten Tag ${escapeHtml(subscriberName)},</p>`
-    : '';
-
-  // Allow simple clean paragraphs from plain text
-  const paragraphs = text
-    .split(/\n{2,}/)
-    .map((p) => p.trim())
-    .filter(Boolean)
-    .map(
-      (p) =>
-        `<p style="margin:0 0 14px;">${escapeHtml(p).replace(/\n/g, '<br/>')}</p>`
-    )
-    .join('');
-
-  const cta = `<p style="margin:22px 0 6px;">
-    <a href="https://alpha-kosmetik.ch/online-termine/" style="background:#2F3337;color:#FFFFFF;padding:12px 20px;border-radius:6px;text-decoration:none;display:inline-block;font-weight:600;">
-      Jetzt Termin online vereinbaren
-    </a>
-  </p>`;
-
-  return `${greeting}${paragraphs}${cta}`;
-}
-
 function buildUnsubscribeUrl(email) {
   const base = (config.appBaseUrl || 'https://alpha-german.onrender.com').replace(/\/+$/, '');
   return `${base}/api/email/unsubscribe?email=${encodeURIComponent(email)}`;
@@ -212,20 +187,22 @@ export async function sendCampaignTestEmail({ subject, body, testEmail }) {
     throw err;
   }
 
-  const htmlContent = buildBrandedEmailHtml({
-    heading: subject || 'Alpha Kosmetik Neuigkeiten',
-    bodyHtml: formatCampaignBodyHtml(
+  const unsubUrl = buildUnsubscribeUrl(target);
+  const { htmlContent, textContent } = buildPersonalCampaignEmail({
+    rawBody:
       body || 'Entdecken Sie unsere neuesten Behandlungen im Herzen von Zürich am Bellevue.',
-      'Test-Empfänger'
-    ),
-    unsubscribeUrl: buildUnsubscribeUrl(target),
+    subscriberName: 'Test-Empfänger',
+    unsubscribeUrl: unsubUrl,
   });
 
   await sendBrevoEmail({
     toEmail: target,
-    subject: `[TEST] ${subject || 'Alpha Kosmetik Newsletter'}`,
+    subject: `[TEST] ${subject || 'Alpha Kosmetik Neuigkeiten'}`,
     htmlContent,
-    textContent: String(body || ''),
+    textContent,
+    ...(config.email.includeListUnsubscribe
+      ? { headers: { 'List-Unsubscribe': `<${unsubUrl}>` } }
+      : {}),
   });
 }
 
@@ -341,9 +318,9 @@ export async function processDueEmailCampaigns({ targetCampaignId = '' } = {}) {
         const subjectLine = isTestCampaignMode
           ? `[TEST ${idx + 1}/${activeSubscribers.length}] ${campaign.subject}`
           : campaign.subject;
-        const htmlContent = buildBrandedEmailHtml({
-          heading: campaign.subject,
-          bodyHtml: formatCampaignBodyHtml(campaign.body, sub.name),
+        const { htmlContent, textContent } = buildPersonalCampaignEmail({
+          rawBody: campaign.body,
+          subscriberName: sub.name,
           unsubscribeUrl: unsubUrl,
         });
 
@@ -353,10 +330,10 @@ export async function processDueEmailCampaigns({ targetCampaignId = '' } = {}) {
             toName: sub.name,
             subject: subjectLine,
             htmlContent,
-            textContent: campaign.body,
-            headers: {
-              'List-Unsubscribe': `<${unsubUrl}>`,
-            },
+            textContent,
+            ...(config.email.includeListUnsubscribe
+              ? { headers: { 'List-Unsubscribe': `<${unsubUrl}>` } }
+              : {}),
           });
           sentCount += 1;
           campaignDailySent += 1;
@@ -387,7 +364,7 @@ export async function processDueEmailCampaigns({ targetCampaignId = '' } = {}) {
           });
         }
 
-        await sleep(80);
+        await sleep(350 + Math.floor(Math.random() * 150));
       }
 
       const isComplete = cursor >= activeSubscribers.length;

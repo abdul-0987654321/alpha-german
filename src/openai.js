@@ -130,14 +130,17 @@ export async function generateEmailNewsletter({ topic = '', note = '' } = {}) {
   const cleanNote = String(note || '').trim();
 
   const userPrompt = [
-    'Erstellen Sie einen stilvollen, persönlichen Newsletter-Text für die Kundinnen und Kunden von Alpha Kosmetik (Zürich Bellevue).',
-    cleanTopic ? `Betreff / Thema: ${cleanTopic}` : 'Thema: Saisonaler Studio-Gruss & Einladung zu einer Verwöhnbehandlung.',
+    'Schreiben Sie als Claudete von Alpha Kosmetik (Zürich Bellevue) eine kurze, warme und sehr persönliche Nachricht an Ihre Kundinnen und Kunden.',
+    cleanTopic ? `Betreff / Thema: ${cleanTopic}` : 'Thema: Persönlicher Gruss aus dem Studio & Hinweis auf aktuelle Behandlungsmöglichkeiten.',
     cleanNote ? `Hinweis der Salonleitung: ${cleanNote}` : '',
-    'Anforderungen:',
-    '- Formelle, herzliche Schweizer «Sie»-Anrede, luxuriös und ruhig (kein Spam, keine reisserischen Ausrufezeichen).',
-    '- Keine erfundenen Preise (nur oben verifizierte CHF-Preise nennen, falls relevant oder in der Notiz erwähnt).',
+    'Wichtige Stil- und Zustellregeln (bitte strikt einhalten):',
+    '- Schreiben Sie wie eine echte, ruhige persönliche E-Mail in formeller Schweizer «Sie»-Anrede – KEIN Werbe-Newsletter-Ton.',
+    '- Verwenden Sie KEINE werblichen Trigger-Wörter wie «Rabatt», «Aktion», «GRATIS», Prozentzeichen («%»), keine Grossbuchstaben-Schlagwörter (ALL CAPS) und keine mehrfachen Ausrufezeichen.',
+    '- Keine erfundenen Preise (nur verifizierte CHF-Preise aus den Unternehmensdaten nennen, falls thematisch nötig).',
+    '- Maximal 1 Link im gesamten Textkörper: https://alpha-kosmetik.ch/online-termine/ (ruhig im Text erwähnt).',
+    '- Im "body": 2–3 kurze, natürliche Absätze ohne Grussformel/Signatur am Ende (diese wird automatisch ergänzt) und ohne Hashtags.',
+    '- Der "subject" soll kurz, natürlich und persönlich klingen (z. B. «Kurze Neuigkeiten aus Ihrem Studio am Bellevue»).',
     '- Geben Sie Ihre Antwort exakt als JSON zurück: {"subject": "...", "body": "..."}',
-    '- Im "body": 2–3 kurze Absätze plus eine ruhige Einladung zur Online-Terminbuchung auf https://alpha-kosmetik.ch/online-termine/. Keine Hashtags.',
   ]
     .filter(Boolean)
     .join('\n');

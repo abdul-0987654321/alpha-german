@@ -104,6 +104,89 @@ export function buildBrandedEmailHtml({
 </html>`;
 }
 
+function linkifyPlainParagraphHtml(paragraph) {
+  const escaped = escapeHtml(paragraph).replace(/\n/g, '<br/>');
+  return escaped.replace(
+    /https?:\/\/[^\s<"]+/gi,
+    (rawUrl) => {
+      const cleanUrl = rawUrl.replace(/[.,;:!?)]+$/, '');
+      const trailing = rawUrl.slice(cleanUrl.length);
+      return `<a href="${cleanUrl}" style="color:#222222;text-decoration:underline;">${cleanUrl}</a>${trailing}`;
+    }
+  );
+}
+
+/**
+ * Clean, minimal personal-email template for customer campaigns (Gmail Primary friendly).
+ * Returns both { htmlContent, textContent } with salon signature & Swiss DSG Abmelden link.
+ */
+export function buildPersonalCampaignEmail({
+  rawBody = '',
+  subscriberName = '',
+  unsubscribeUrl = '',
+} = {}) {
+  const text = String(rawBody || '').trim();
+  const paragraphs = text
+    .split(/\n{2,}/)
+    .map((p) => p.trim())
+    .filter(Boolean);
+
+  const hasBookingLink = /alpha-kosmetik\.ch\/online-termine/i.test(text);
+  const greetingText = subscriberName ? `Guten Tag ${String(subscriberName).trim()},` : 'Guten Tag,';
+  const greetingHtml = `<p style="margin:0 0 14px;">${escapeHtml(greetingText)}</p>`;
+
+  const bodyParagraphsHtml = paragraphs
+    .map((p) => `<p style="margin:0 0 14px;">${linkifyPlainParagraphHtml(p)}</p>`)
+    .join('');
+
+  const inlineBookingHtml = hasBookingLink
+    ? ''
+    : '<p style="margin:0 0 14px;">Termine können Sie bei Bedarf jederzeit online vereinbaren: <a href="https://alpha-kosmetik.ch/online-termine/" style="color:#222222;text-decoration:underline;">https://alpha-kosmetik.ch/online-termine/</a></p>';
+  const inlineBookingText = hasBookingLink
+    ? ''
+    : 'Termine können Sie bei Bedarf jederzeit online vereinbaren: https://alpha-kosmetik.ch/online-termine/';
+
+  const signatureHtml = `<p style="margin:22px 0 16px;">Herzliche Grüsse<br/>Claudete<br/>Alpha Kosmetik<br/>Gottfried-Keller-Strasse 7, 8001 Zürich · 078 626 09 88</p>`;
+  const signatureText =
+    'Herzliche Grüsse\nClaudete\nAlpha Kosmetik\nGottfried-Keller-Strasse 7, 8001 Zürich · 078 626 09 88';
+
+  const unsubHtml = unsubscribeUrl
+    ? `<p style="margin:20px 0 0;font-size:12px;color:#666666;">Falls Sie keine persönlichen Neuigkeiten mehr erhalten möchten, können Sie sich hier <a href="${escapeHtml(unsubscribeUrl)}" style="color:#666666;text-decoration:underline;">abmelden</a>.</p>`
+    : '';
+  const unsubText = unsubscribeUrl
+    ? `Falls Sie keine persönlichen Neuigkeiten mehr erhalten möchten, können Sie sich hier abmelden: ${unsubscribeUrl}`
+    : '';
+
+  const htmlContent = `<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+</head>
+<body style="margin:0;padding:24px 16px;background-color:#FFFFFF;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;line-height:1.65;color:#222222;">
+  <div style="max-width:600px;margin:0 auto;background-color:#FFFFFF;">
+    ${greetingHtml}
+    ${bodyParagraphsHtml}
+    ${inlineBookingHtml}
+    ${signatureHtml}
+    ${unsubHtml}
+  </div>
+</body>
+</html>`;
+
+  const textContent = [
+    greetingText,
+    ...paragraphs,
+    inlineBookingText,
+    signatureText,
+    unsubText,
+  ]
+    .filter(Boolean)
+    .join('\n\n');
+
+  return { htmlContent, textContent };
+}
+
 export async function sendBrevoEmail({
   toEmail,
   toName = '',
