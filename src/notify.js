@@ -104,20 +104,9 @@ export function buildBrandedEmailHtml({
 </html>`;
 }
 
-function linkifyPlainParagraphHtml(paragraph) {
-  const escaped = escapeHtml(paragraph).replace(/\n/g, '<br/>');
-  return escaped.replace(
-    /https?:\/\/[^\s<"]+/gi,
-    (rawUrl) => {
-      const cleanUrl = rawUrl.replace(/[.,;:!?)]+$/, '');
-      const trailing = rawUrl.slice(cleanUrl.length);
-      return `<a href="${cleanUrl}" style="color:#222222;text-decoration:underline;">${cleanUrl}</a>${trailing}`;
-    }
-  );
-}
-
 /**
  * Clean, minimal personal-email template for customer campaigns (Gmail Primary friendly).
+ * Uses raw plain-text booking URL (not <a>) so Brevo does not rewrite it to sendibt3.com.
  * Returns both { htmlContent, textContent } with salon signature & Swiss DSG Abmelden link.
  */
 export function buildPersonalCampaignEmail({
@@ -136,12 +125,12 @@ export function buildPersonalCampaignEmail({
   const greetingHtml = `<p style="margin:0 0 14px;">${escapeHtml(greetingText)}</p>`;
 
   const bodyParagraphsHtml = paragraphs
-    .map((p) => `<p style="margin:0 0 14px;">${linkifyPlainParagraphHtml(p)}</p>`)
+    .map((p) => `<p style="margin:0 0 14px;">${escapeHtml(p).replace(/\n/g, '<br/>')}</p>`)
     .join('');
 
   const inlineBookingHtml = hasBookingLink
     ? ''
-    : '<p style="margin:0 0 14px;">Termine können Sie bei Bedarf jederzeit online vereinbaren: <a href="https://alpha-kosmetik.ch/online-termine/" style="color:#222222;text-decoration:underline;">https://alpha-kosmetik.ch/online-termine/</a></p>';
+    : '<p style="margin:0 0 14px;">Termine können Sie bei Bedarf jederzeit online vereinbaren: https://alpha-kosmetik.ch/online-termine/</p>';
   const inlineBookingText = hasBookingLink
     ? ''
     : 'Termine können Sie bei Bedarf jederzeit online vereinbaren: https://alpha-kosmetik.ch/online-termine/';
@@ -151,10 +140,10 @@ export function buildPersonalCampaignEmail({
     'Herzliche Grüsse\nClaudete\nAlpha Kosmetik\nGottfried-Keller-Strasse 7, 8001 Zürich · 078 626 09 88';
 
   const unsubHtml = unsubscribeUrl
-    ? `<p style="margin:20px 0 0;font-size:12px;color:#666666;">Falls Sie keine persönlichen Neuigkeiten mehr erhalten möchten, können Sie sich hier <a href="${escapeHtml(unsubscribeUrl)}" style="color:#666666;text-decoration:underline;">abmelden</a>.</p>`
+    ? `<p style="margin:20px 0 0;font-size:12px;color:#666666;">Falls Sie keine weiteren Nachrichten wünschen, können Sie sich hier <a href="${escapeHtml(unsubscribeUrl)}" style="color:#666666;text-decoration:underline;">abmelden</a>.</p>`
     : '';
   const unsubText = unsubscribeUrl
-    ? `Falls Sie keine persönlichen Neuigkeiten mehr erhalten möchten, können Sie sich hier abmelden: ${unsubscribeUrl}`
+    ? `Falls Sie keine weiteren Nachrichten wünschen, können Sie sich hier abmelden: ${unsubscribeUrl}`
     : '';
 
   const htmlContent = `<!DOCTYPE html>
