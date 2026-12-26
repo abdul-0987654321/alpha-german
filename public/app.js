@@ -426,6 +426,26 @@ const canvaConnectBtn = document.getElementById('canvaConnectBtn');
 const canvaDisconnectBtn = document.getElementById('canvaDisconnectBtn');
 const sendTestEmailBtn = document.getElementById('sendTestEmailBtn');
 
+// Tab 3 DOM References (declared before applyLanguage & init to avoid TDZ)
+const emailDailyLimitBadge = document.getElementById('emailDailyLimitBadge');
+const emailTestModeBanner = document.getElementById('emailTestModeBanner');
+const emailTestModeText = document.getElementById('emailTestModeText');
+const refreshEmailTabBtn = document.getElementById('refreshEmailTabBtn');
+const emailSubjectInput = document.getElementById('emailSubjectInput');
+const generateEmailAiBtn = document.getElementById('generateEmailAiBtn');
+const emailBodyInput = document.getElementById('emailBodyInput');
+const emailModeNowBtn = document.getElementById('emailModeNowBtn');
+const emailModeScheduleBtn = document.getElementById('emailModeScheduleBtn');
+const emailScheduleFields = document.getElementById('emailScheduleFields');
+const emailScheduleDateInput = document.getElementById('emailScheduleDateInput');
+const emailScheduleTimeInput = document.getElementById('emailScheduleTimeInput');
+const submitEmailCampaignBtn = document.getElementById('submitEmailCampaignBtn');
+const campaignsList = document.getElementById('campaignsList');
+const subActivePill = document.getElementById('subActivePill');
+const subUnsubPill = document.getElementById('subUnsubPill');
+const subSearchInput = document.getElementById('subSearchInput');
+const subscribersList = document.getElementById('subscribersList');
+
 // ---------------------------------------------------------------------------
 // Language Switcher (DE / EN)
 // ---------------------------------------------------------------------------
@@ -1617,63 +1637,8 @@ logoutBtn.addEventListener('click', async () => {
 });
 
 // ---------------------------------------------------------------------------
-// Initial Load & Query Param Handling (e.g. Canva OAuth Callback redirect)
-// ---------------------------------------------------------------------------
-(function init() {
-  applyLanguage(state.lang);
-
-  const params = new URLSearchParams(window.location.search);
-  const requestedTab = params.get('tab');
-  const canvaConnected = params.get('canva_connected');
-  const canvaError = params.get('canva_error');
-
-  let savedTab = '';
-  try {
-    savedTab = sessionStorage.getItem('alpha_active_tab') || '';
-  } catch {
-    savedTab = '';
-  }
-
-  const initialTab = requestedTab || savedTab;
-  if (initialTab && ['erstellen', 'verlauf', 'email', 'einstellungen'].includes(initialTab)) {
-    switchTab(initialTab);
-  }
-
-  if (canvaConnected === '1') {
-    showBanner(t('okCanvaConnected'), 'success');
-  } else if (canvaError) {
-    showBanner(canvaError, 'error');
-  }
-
-  if (requestedTab || canvaConnected || canvaError) {
-    window.history.replaceState({}, '', '/');
-  }
-
-  updatePhoneCaptionPreview();
-})();
-
-// ---------------------------------------------------------------------------
 // Tab 3: E-Mail Kampagnen & Abonnenten (Brevo 300/Tag Auto-Batch)
 // ---------------------------------------------------------------------------
-const emailDailyLimitBadge = document.getElementById('emailDailyLimitBadge');
-const emailTestModeBanner = document.getElementById('emailTestModeBanner');
-const emailTestModeText = document.getElementById('emailTestModeText');
-const refreshEmailTabBtn = document.getElementById('refreshEmailTabBtn');
-const emailSubjectInput = document.getElementById('emailSubjectInput');
-const generateEmailAiBtn = document.getElementById('generateEmailAiBtn');
-const emailBodyInput = document.getElementById('emailBodyInput');
-const emailModeNowBtn = document.getElementById('emailModeNowBtn');
-const emailModeScheduleBtn = document.getElementById('emailModeScheduleBtn');
-const emailScheduleFields = document.getElementById('emailScheduleFields');
-const emailScheduleDateInput = document.getElementById('emailScheduleDateInput');
-const emailScheduleTimeInput = document.getElementById('emailScheduleTimeInput');
-const submitEmailCampaignBtn = document.getElementById('submitEmailCampaignBtn');
-const campaignsList = document.getElementById('campaignsList');
-
-const subActivePill = document.getElementById('subActivePill');
-const subUnsubPill = document.getElementById('subUnsubPill');
-const subSearchInput = document.getElementById('subSearchInput');
-const subscribersList = document.getElementById('subscribersList');
 
 function setEmailMode(mode) {
   state.emailMode = mode;
@@ -1994,3 +1959,39 @@ async function submitEmailCampaign(mode) {
 if (submitEmailCampaignBtn) {
   submitEmailCampaignBtn.addEventListener('click', () => submitEmailCampaign(state.emailMode));
 }
+
+// ---------------------------------------------------------------------------
+// Initial Load & Query Param Handling (runs after all tab modules are wired)
+// ---------------------------------------------------------------------------
+(function init() {
+  applyLanguage(state.lang);
+
+  const params = new URLSearchParams(window.location.search);
+  const requestedTab = params.get('tab');
+  const canvaConnected = params.get('canva_connected');
+  const canvaError = params.get('canva_error');
+
+  let savedTab = '';
+  try {
+    savedTab = sessionStorage.getItem('alpha_active_tab') || '';
+  } catch {
+    savedTab = '';
+  }
+
+  const initialTab = requestedTab || savedTab;
+  if (initialTab && ['erstellen', 'verlauf', 'email', 'einstellungen'].includes(initialTab)) {
+    switchTab(initialTab);
+  }
+
+  if (canvaConnected === '1') {
+    showBanner(t('okCanvaConnected'), 'success');
+  } else if (canvaError) {
+    showBanner(canvaError, 'error');
+  }
+
+  if (requestedTab || canvaConnected || canvaError) {
+    window.history.replaceState({}, '', '/');
+  }
+
+  updatePhoneCaptionPreview();
+})();
