@@ -348,7 +348,7 @@ function buildTemplate8Svg({ title, subtitle }) {
  */
 function buildTemplate1OverlaySvg({ title, subtitle }) {
   const headlineText = title || 'PowerShape 3-MAX Plus';
-  const subText = subtitle || 'Medizinisches Studio · Zürich Bellevue';
+  const subText = subtitle || 'Zürich · Bellevue';
 
   const headline = layoutTextBlock(headlineText, {
     maxWidth: 936,
@@ -506,7 +506,7 @@ function buildTemplate9OverlaySvg({ title, subtitle }) {
  * Vorlage 3 – Dunkler Luxus (Graphit)
  */
 function buildTemplate3Svg({ title, subtitle }) {
-  const headlineText = title || 'Medizinische Kosmetik mit Präzision';
+  const headlineText = title || 'Ästhetische Kosmetik mit Präzision';
   const subText =
     subtitle || 'BAG-zertifizierte Behandlungen im Herzen von Zürich am Bellevue.';
 

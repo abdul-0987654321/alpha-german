@@ -64,7 +64,7 @@ export function buildBrandedEmailHtml({
             <td style="padding:24px 28px;border-bottom:1px solid #EFECE7;background-color:#FFFFFF;">
               <table role="presentation" cellspacing="0" cellpadding="0">
                 <tr>
-                  <td style="width:40px;height:40px;border-radius:50%;background-color:#2F3337;color:#FFFFFF;text-align:center;vertical-align:middle;font-family:Georgia,serif;font-size:21px;font-weight:bold;">
+                  <td width="44" height="44" align="center" valign="middle" style="width:44px;height:44px;min-width:44px;max-width:44px;line-height:44px;padding:0;border-radius:50%;background-color:#2F3337;color:#FFFFFF;text-align:center;vertical-align:middle;font-family:Georgia,serif;font-size:21px;font-weight:bold;">
                     A
                   </td>
                   <td style="padding-left:14px;">
@@ -72,7 +72,7 @@ export function buildBrandedEmailHtml({
                       Alpha Kosmetik
                     </div>
                     <div style="font-size:11px;color:#6E7379;letter-spacing:1.2px;text-transform:uppercase;margin-top:2px;">
-                      Medizinisches Studio · Zürich Bellevue
+                      Zürich Bellevue
                     </div>
                   </td>
                 </tr>
@@ -163,7 +163,7 @@ export function buildPersonalCampaignEmail({
   <div style="max-width:580px;margin:0 auto;background-color:#FFFFFF;">
     <div style="border-left:2px solid #B8262E;padding-left:12px;margin:0 0 22px;">
       <div style="font-family:Georgia,'Times New Roman',serif;font-size:19px;font-weight:600;color:#2F3337;line-height:1.2;">Alpha Kosmetik</div>
-      <div style="font-size:11px;color:#7A7F85;letter-spacing:0.08em;text-transform:uppercase;margin-top:2px;">Medizinisches Studio · Zürich Bellevue</div>
+      <div style="font-size:11px;color:#7A7F85;letter-spacing:0.08em;text-transform:uppercase;margin-top:2px;">Zürich Bellevue</div>
     </div>
     ${greetingHtml}
     ${bodyParagraphsHtml}
