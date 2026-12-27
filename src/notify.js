@@ -122,25 +122,25 @@ export function buildPersonalCampaignEmail({
 
   const hasBookingLink = /alpha-kosmetik\.ch\/online-termine/i.test(text);
   const greetingText = subscriberName ? `Guten Tag ${String(subscriberName).trim()},` : 'Guten Tag,';
-  const greetingHtml = `<p style="margin:0 0 14px;">${escapeHtml(greetingText)}</p>`;
+  const greetingHtml = `<p style="margin:0 0 14px;font-weight:500;color:#2F3337;">${escapeHtml(greetingText)}</p>`;
 
   const bodyParagraphsHtml = paragraphs
-    .map((p) => `<p style="margin:0 0 14px;">${escapeHtml(p).replace(/\n/g, '<br/>')}</p>`)
+    .map((p) => `<p style="margin:0 0 14px;color:#2F3337;">${escapeHtml(p).replace(/\n/g, '<br/>')}</p>`)
     .join('');
 
   const inlineBookingHtml = hasBookingLink
     ? ''
-    : '<p style="margin:0 0 14px;">Termine können Sie bei Bedarf jederzeit online vereinbaren: https://alpha-kosmetik.ch/online-termine/</p>';
+    : '<p style="margin:0 0 14px;color:#2F3337;">Termine können Sie bei Bedarf jederzeit online vereinbaren: https://alpha-kosmetik.ch/online-termine/</p>';
   const inlineBookingText = hasBookingLink
     ? ''
     : 'Termine können Sie bei Bedarf jederzeit online vereinbaren: https://alpha-kosmetik.ch/online-termine/';
 
-  const signatureHtml = `<p style="margin:22px 0 16px;">Herzliche Grüsse<br/>Claudete<br/>Alpha Kosmetik<br/>Gottfried-Keller-Strasse 7, 8001 Zürich · 078 626 09 88</p>`;
+  const signatureHtml = `<div style="margin:24px 0 16px;padding-top:16px;border-top:1px solid #EAE6DF;font-size:14.5px;color:#2F3337;line-height:1.6;">Herzliche Grüsse<br/><strong>Claudete</strong><br/><span style="font-size:13px;color:#5B6066;">Alpha Kosmetik · Gottfried-Keller-Strasse 7, 8001 Zürich · 078 626 09 88</span></div>`;
   const signatureText =
     'Herzliche Grüsse\nClaudete\nAlpha Kosmetik\nGottfried-Keller-Strasse 7, 8001 Zürich · 078 626 09 88';
 
   const unsubHtml = unsubscribeUrl
-    ? `<p style="margin:20px 0 0;font-size:12px;color:#666666;">Falls Sie keine weiteren Nachrichten wünschen, können Sie sich hier <a href="${escapeHtml(unsubscribeUrl)}" style="color:#666666;text-decoration:underline;">abmelden</a>.</p>`
+    ? `<p style="margin:16px 0 0;font-size:12px;color:#7A7F85;">Falls Sie keine weiteren Nachrichten wünschen, können Sie sich hier <a href="${escapeHtml(unsubscribeUrl)}" style="color:#7A7F85;text-decoration:underline;">abmelden</a>.</p>`
     : '';
   const unsubText = unsubscribeUrl
     ? `Falls Sie keine weiteren Nachrichten wünschen, können Sie sich hier abmelden: ${unsubscribeUrl}`
@@ -152,8 +152,12 @@ export function buildPersonalCampaignEmail({
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 </head>
-<body style="margin:0;padding:24px 16px;background-color:#FFFFFF;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;line-height:1.65;color:#222222;">
-  <div style="max-width:600px;margin:0 auto;background-color:#FFFFFF;">
+<body style="margin:0;padding:24px 16px;background-color:#FFFFFF;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15.5px;line-height:1.7;color:#2F3337;">
+  <div style="max-width:580px;margin:0 auto;background-color:#FFFFFF;">
+    <div style="border-left:2px solid #B8262E;padding-left:12px;margin:0 0 22px;">
+      <div style="font-family:Georgia,'Times New Roman',serif;font-size:19px;font-weight:600;color:#2F3337;line-height:1.2;">Alpha Kosmetik</div>
+      <div style="font-size:11px;color:#7A7F85;letter-spacing:0.08em;text-transform:uppercase;margin-top:2px;">Medizinisches Studio · Zürich Bellevue</div>
+    </div>
     ${greetingHtml}
     ${bodyParagraphsHtml}
     ${inlineBookingHtml}

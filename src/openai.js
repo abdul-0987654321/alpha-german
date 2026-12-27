@@ -138,7 +138,7 @@ export async function generateEmailNewsletter({ topic = '', note = '' } = {}) {
     '- Verwenden Sie KEINE werblichen Trigger-Wörter wie «Rabatt», «Aktion», «GRATIS», Prozentzeichen («%»), keine Grossbuchstaben-Schlagwörter (ALL CAPS) und keine mehrfachen Ausrufezeichen.',
     '- Keine erfundenen Preise (nur verifizierte CHF-Preise aus den Unternehmensdaten nennen, falls thematisch nötig).',
     '- Maximal 1 Link im gesamten Textkörper: https://alpha-kosmetik.ch/online-termine/ (ruhig im Text erwähnt).',
-    '- Im "body": 2–3 kurze, natürliche Absätze ohne Grussformel/Signatur am Ende (diese wird automatisch ergänzt) und ohne Hashtags.',
+    '- Im "body": Beginnen Sie direkt mit dem ersten inhaltlichen Satz ohne Anredezeile wie «Liebe Kundin» oder «Guten Tag» (die persönliche Anrede wird automatisch vorangestellt); 2–3 kurze, natürliche Absätze ohne Grussformel/Signatur am Ende (diese wird ebenfalls ergänzt) und ohne Hashtags.',
     '- Der "subject" soll kurz, natürlich und persönlich klingen (z. B. «Kurze Neuigkeiten aus Ihrem Studio am Bellevue»).',
     '- Geben Sie Ihre Antwort exakt als JSON zurück: {"subject": "...", "body": "..."}',
   ]
