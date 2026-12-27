@@ -1285,6 +1285,17 @@ select {
   color: var(--text-muted);
 }
 
+.subject-hint {
+  margin-top: 8px;
+  padding: 9px 12px;
+  border-radius: var(--radius-sm);
+  background: #FFF9EB;
+  border: 1px solid #F0DFB8;
+  color: #6B4F1D;
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
 @media (max-width: 1024px) {
   .email-grid {
     grid-template-columns: 1fr;

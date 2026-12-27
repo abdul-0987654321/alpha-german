@@ -131,15 +131,15 @@ export async function generateEmailNewsletter({ topic = '', note = '' } = {}) {
 
   const userPrompt = [
     'Schreiben Sie als Claudete von Alpha Kosmetik (Zürich Bellevue) eine kurze, warme und sehr persönliche Nachricht an Ihre Kundinnen und Kunden.',
-    cleanTopic ? `Betreff / Thema: ${cleanTopic}` : 'Thema: Persönlicher Gruss aus dem Studio & Hinweis auf aktuelle Behandlungsmöglichkeiten.',
+    cleanTopic ? `Gewünschtes Thema / Stichwort der Salonleitung: ${cleanTopic}` : 'Thema: Persönlicher Gruss aus dem Studio & Hinweis auf aktuelle Behandlungsmöglichkeiten.',
     cleanNote ? `Hinweis der Salonleitung: ${cleanNote}` : '',
     'Wichtige Stil- und Zustellregeln (bitte strikt einhalten):',
     '- Schreiben Sie wie eine echte, ruhige persönliche E-Mail in formeller Schweizer «Sie»-Anrede – KEIN Werbe-Newsletter-Ton.',
-    '- Verwenden Sie KEINE werblichen Trigger-Wörter wie «Rabatt», «Aktion», «GRATIS», Prozentzeichen («%»), keine Grossbuchstaben-Schlagwörter (ALL CAPS) und keine mehrfachen Ausrufezeichen.',
+    '- Falls die Salonleitung ein Stichwort wie «Promotion», «Sale», «Rabatt», «Aktion» oder «Special» eingegeben hat: übernehmen Sie den Inhalt/Anlass stilvoll in ruhigen Worten (z. B. «besondere Kennenlern-Konditionen» oder «saisonale Verwöhnzeit»), verwenden Sie aber im "subject" UND im "body" KEINESFALLS Wörter wie «Promotion», «Sale», «Rabatt», «Aktion», «Special», «GRATIS», kein Prozentzeichen («%»), keine Grossbuchstaben-Schlagwörter (ALL CAPS) und keine Ausrufezeichen.',
     '- Keine erfundenen Preise (nur verifizierte CHF-Preise aus den Unternehmensdaten nennen, falls thematisch nötig).',
     '- Maximal 1 Link im gesamten Textkörper: https://alpha-kosmetik.ch/online-termine/ (ruhig im Text erwähnt).',
     '- Im "body": Beginnen Sie direkt mit dem ersten inhaltlichen Satz ohne Anredezeile wie «Liebe Kundin» oder «Guten Tag» (die persönliche Anrede wird automatisch vorangestellt); 2–3 kurze, natürliche Absätze ohne Grussformel/Signatur am Ende (diese wird ebenfalls ergänzt) und ohne Hashtags.',
-    '- Der "subject" soll kurz, natürlich und persönlich klingen (z. B. «Kurze Neuigkeiten aus Ihrem Studio am Bellevue»).',
+    '- Formulieren Sie IMMER einen neuen, ruhigen und persönlichen "subject" ohne Werbe-Reizwörter (z. B. «Kurze Neuigkeiten aus Ihrem Studio am Bellevue» oder «Eine kleine Auszeit im Frühling für Sie»).',
     '- Geben Sie Ihre Antwort exakt als JSON zurück: {"subject": "...", "body": "..."}',
   ]
     .filter(Boolean)

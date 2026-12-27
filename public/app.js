@@ -133,7 +133,8 @@ const I18N = {
     campaignComposeTitle: 'Newsletter verfassen',
     campaignComposeSub: 'Schreiben Sie Ihre Nachricht, wählen Sie sofort oder später und klicken Sie auf Senden.',
     emailSubjectLabel: 'Betreff',
-    emailSubjectPlaceholder: 'z. B. Frühlingsangebote bei Alpha Kosmetik',
+    emailSubjectPlaceholder: 'z. B. Kurze Neuigkeiten oder Frühlingsbehandlung',
+    emailSubjectPromoTip: 'Tipp: Wörter wie «Promotion», «Sale» oder «Rabatt» leiten E-Mails bei Gmail oft in «Werbung». Klicken Sie auf «KI-Text erstellen», um den Betreff automatisch persönlich zu formulieren.',
     emailAiBtn: 'KI-Text erstellen',
     emailAiGenerating: 'Newsletter wird erstellt…',
     emailBodyLabel: 'Nachricht (formelle «Sie»-Anrede)',
@@ -297,7 +298,8 @@ const I18N = {
     campaignComposeTitle: 'Compose Newsletter',
     campaignComposeSub: 'Write your message, choose now or later, and click Send.',
     emailSubjectLabel: 'Subject',
-    emailSubjectPlaceholder: 'e.g. Spring specials at Alpha Kosmetik',
+    emailSubjectPlaceholder: 'e.g. Short studio update or spring treatment',
+    emailSubjectPromoTip: 'Tip: Words like "Promotion", "Sale" or "Rabatt" often sort emails into Gmail Promotions. Click "Generate with AI" to auto-rewrite the subject into a personal Primary-friendly title.',
     emailAiBtn: 'Generate with AI',
     emailAiGenerating: 'Generating newsletter…',
     emailBodyLabel: 'Message (formal German "Sie" tone)',
@@ -432,6 +434,7 @@ const emailTestModeBanner = document.getElementById('emailTestModeBanner');
 const emailTestModeText = document.getElementById('emailTestModeText');
 const refreshEmailTabBtn = document.getElementById('refreshEmailTabBtn');
 const emailSubjectInput = document.getElementById('emailSubjectInput');
+const emailSubjectHint = document.getElementById('emailSubjectHint');
 const generateEmailAiBtn = document.getElementById('generateEmailAiBtn');
 const emailBodyInput = document.getElementById('emailBodyInput');
 const emailModeNowBtn = document.getElementById('emailModeNowBtn');
@@ -494,6 +497,9 @@ function applyLanguage(lang) {
     loadEmailTab();
   } else if (state.activeTab === 'einstellungen' && state.lastStatusData) {
     renderStatus(state.lastStatusData);
+  }
+  if (typeof updateEmailSubjectHint === 'function') {
+    updateEmailSubjectHint();
   }
   renderTemplateOptions();
 }
@@ -1878,6 +1884,21 @@ if (subSearchInput) {
   subSearchInput.addEventListener('input', renderSubscribersList);
 }
 
+function updateEmailSubjectHint() {
+  if (!emailSubjectHint || !emailSubjectInput) return;
+  const val = emailSubjectInput.value || '';
+  const hasPromoTrigger =
+    /\b(promotion|promo|sale|rabatt|aktion|special|gratis|free|offer|discount|deal|ausverkauf)\b|%|!{2,}/i.test(
+      val
+    );
+  emailSubjectHint.hidden = !hasPromoTrigger;
+  emailSubjectHint.textContent = hasPromoTrigger ? t('emailSubjectPromoTip') : '';
+}
+
+if (emailSubjectInput) {
+  emailSubjectInput.addEventListener('input', updateEmailSubjectHint);
+}
+
 if (generateEmailAiBtn) {
   generateEmailAiBtn.addEventListener('click', async () => {
     hideBanner();
@@ -1892,8 +1913,9 @@ if (generateEmailAiBtn) {
           note: '',
         }),
       });
-      if (data.subject && !emailSubjectInput.value.trim()) {
+      if (data.subject) {
         emailSubjectInput.value = data.subject;
+        updateEmailSubjectHint();
       }
       if (data.body) {
         emailBodyInput.value = data.body;
@@ -1948,6 +1970,7 @@ async function submitEmailCampaign(mode) {
     showBanner(mode === 'schedule' ? t('okCampScheduled') : t('okCampStarted'), 'success');
     emailSubjectInput.value = '';
     emailBodyInput.value = '';
+    updateEmailSubjectHint();
     loadCampaigns({ silent: true });
   } catch (err) {
     showBanner(err.message, 'error');
