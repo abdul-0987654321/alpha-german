@@ -41,6 +41,9 @@ export function buildBrandedEmailHtml({
   bodyHtml = '',
   unsubscribeUrl = '',
 }) {
+  const logoBase = (config.appBaseUrl || 'https://alpha-german.onrender.com').replace(/\/+$/, '');
+  const logoUrl = `${logoBase}/email-logo-a.png`;
+
   const safeHeading = heading
     ? `<h2 style="margin:0 0 14px;font-family:Georgia,'Times New Roman',serif;font-size:24px;line-height:1.25;color:#2F3337;font-weight:600;">${escapeHtml(heading)}</h2>`
     : '';
@@ -64,8 +67,8 @@ export function buildBrandedEmailHtml({
             <td style="padding:24px 28px;border-bottom:1px solid #EFECE7;background-color:#FFFFFF;">
               <table role="presentation" cellspacing="0" cellpadding="0">
                 <tr>
-                  <td width="44" height="44" align="center" valign="middle" style="width:44px;height:44px;min-width:44px;max-width:44px;line-height:44px;padding:0;border-radius:50%;background-color:#2F3337;color:#FFFFFF;text-align:center;vertical-align:middle;font-family:Georgia,serif;font-size:21px;font-weight:bold;">
-                    A
+                  <td width="44" height="44" valign="middle" style="width:44px;height:44px;padding:0;vertical-align:middle;">
+                    <img src="${escapeHtml(logoUrl)}" width="44" height="44" alt="Alpha Kosmetik" style="display:block;width:44px;height:44px;border:0;border-radius:50%;" />
                   </td>
                   <td style="padding-left:14px;">
                     <div style="font-family:Georgia,'Times New Roman',serif;font-size:21px;font-weight:bold;color:#2F3337;line-height:1.15;">

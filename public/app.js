@@ -140,12 +140,9 @@ const I18N = {
     emailBodyLabel: 'Nachricht (formelle «Sie»-Anrede)',
     emailBodyPlaceholder: 'Schreiben Sie Ihre Nachricht an Ihre Kundinnen und Kunden…',
     emailImageLabel: 'Bild anhängen (optional, z. B. Gutschein)',
-    emailImageUploading: 'Wird hochgeladen & gesendet…',
-    emailSubmittingNow: 'E-Mail-Versand wird gestartet…',
-    emailSubmittingSchedule: 'Newsletter wird geplant…',
-    postProgressUploading: 'Medien werden hochgeladen…',
-    postProgressSubmitting: 'Beitrag wird veröffentlicht…',
-    postProgressScheduling: 'Beitrag wird eingeplant…',
+    emailImageUploading: 'Wird hochgeladen…',
+    emailSubmittingNow: 'Wird gesendet…',
+    emailSubmittingSchedule: 'Wird geplant…',
     errEmailImageInvalid: 'Bitte wählen Sie eine gültige Bilddatei (JPG oder PNG) aus.',
     errEmailImageUpload: 'Das Bild konnte nicht hochgeladen werden. Bitte versuchen Sie es erneut.',
     emailModeNow: 'Jetzt senden',
@@ -314,12 +311,9 @@ const I18N = {
     emailBodyLabel: 'Message (formal German "Sie" tone)',
     emailBodyPlaceholder: 'Write your message to subscribers…',
     emailImageLabel: 'Attach image (optional, e.g. gift voucher)',
-    emailImageUploading: 'Uploading & sending…',
-    emailSubmittingNow: 'Starting email send…',
-    emailSubmittingSchedule: 'Scheduling newsletter…',
-    postProgressUploading: 'Uploading media…',
-    postProgressSubmitting: 'Publishing post…',
-    postProgressScheduling: 'Scheduling post…',
+    emailImageUploading: 'Uploading…',
+    emailSubmittingNow: 'Sending…',
+    emailSubmittingSchedule: 'Scheduling…',
     errEmailImageInvalid: 'Please select a valid image file (JPG or PNG).',
     errEmailImageUpload: 'Could not upload the image. Please try again.',
     emailModeNow: 'Send Now',
@@ -440,7 +434,6 @@ const scheduleFields = document.getElementById('scheduleFields');
 const scheduleDateInput = document.getElementById('scheduleDateInput');
 const scheduleTimeInput = document.getElementById('scheduleTimeInput');
 const submitPostBtn = document.getElementById('submitPostBtn');
-const postSubmitStatus = document.getElementById('postSubmitStatus');
 
 const phoneMediaBox = document.getElementById('phoneMediaBox');
 const phoneCaptionBox = document.getElementById('phoneCaptionBox');
@@ -474,7 +467,6 @@ const emailScheduleFields = document.getElementById('emailScheduleFields');
 const emailScheduleDateInput = document.getElementById('emailScheduleDateInput');
 const emailScheduleTimeInput = document.getElementById('emailScheduleTimeInput');
 const submitEmailCampaignBtn = document.getElementById('submitEmailCampaignBtn');
-const emailSubmitStatus = document.getElementById('emailSubmitStatus');
 const campaignsList = document.getElementById('campaignsList');
 const subActivePill = document.getElementById('subActivePill');
 const subUnsubPill = document.getElementById('subUnsubPill');
@@ -558,23 +550,6 @@ function setButtonLoading(btn, loading, labelText) {
   } else {
     btn.textContent = labelText || '';
   }
-}
-
-function setSubmitProgress(noteEl, message) {
-  if (!noteEl) return;
-  noteEl.textContent = '';
-  if (!message) {
-    noteEl.hidden = true;
-    return;
-  }
-  const spinner = document.createElement('span');
-  spinner.className = 'btn-spinner';
-  spinner.setAttribute('aria-hidden', 'true');
-  const txt = document.createElement('span');
-  txt.textContent = message;
-  noteEl.appendChild(spinner);
-  noteEl.appendChild(txt);
-  noteEl.hidden = false;
 }
 
 function showBanner(message, type = 'info') {
@@ -1310,15 +1285,10 @@ submitPostBtn.addEventListener('click', async () => {
   const submittingLabel =
     state.mode === 'schedule' ? t('submittingSchedule') : t('submittingNow');
   setButtonLoading(submitPostBtn, true, submittingLabel);
-  setSubmitProgress(
-    postSubmitStatus,
-    state.mode === 'schedule' ? t('postProgressScheduling') : t('postProgressSubmitting')
-  );
 
   try {
     if (state.media.fromCanva && !state.media.publicUrl) {
       setButtonLoading(submitPostBtn, true, t('transferringCanva'));
-      setSubmitProgress(postSubmitStatus, t('postProgressUploading'));
       const imgRes = await fetch(state.media.localPreviewUrl);
       if (!imgRes.ok) {
         throw new Error('Canva image could not be loaded.');
@@ -1330,10 +1300,6 @@ submitPostBtn.addEventListener('click', async () => {
         blob.type || 'image/png'
       );
       setButtonLoading(submitPostBtn, true, submittingLabel);
-      setSubmitProgress(
-        postSubmitStatus,
-        state.mode === 'schedule' ? t('postProgressScheduling') : t('postProgressSubmitting')
-      );
     }
 
     if (!state.media.publicUrl) {
@@ -1371,7 +1337,6 @@ submitPostBtn.addEventListener('click', async () => {
       false,
       state.mode === 'schedule' ? t('submitSchedule') : t('submitNow')
     );
-    setSubmitProgress(postSubmitStatus, '');
   }
 });
 
@@ -2102,7 +2067,6 @@ async function handleEmailImageSelected(file) {
   if (submitEmailCampaignBtn) {
     setButtonLoading(submitEmailCampaignBtn, true, t('emailImageUploading'));
   }
-  setSubmitProgress(emailSubmitStatus, t('emailImageUploading'));
 
   try {
     const publicUrl = await presignAndUploadBlob(
@@ -2135,7 +2099,6 @@ async function handleEmailImageSelected(file) {
       false,
       state.emailMode === 'schedule' ? t('emailScheduleBtn') : t('emailSendNowBtn')
     );
-    setSubmitProgress(emailSubmitStatus, '');
   }
 }
 
@@ -2182,13 +2145,8 @@ async function submitEmailCampaign(mode) {
   }
 
   const sendingLabel =
-    mode === 'schedule'
-      ? t('emailSubmittingSchedule')
-      : state.emailImage.publicUrl || state.emailImage.fallbackAttachment
-        ? t('emailImageUploading')
-        : t('emailSubmittingNow');
+    mode === 'schedule' ? t('emailSubmittingSchedule') : t('emailSubmittingNow');
   setButtonLoading(submitEmailCampaignBtn, true, sendingLabel);
-  setSubmitProgress(emailSubmitStatus, sendingLabel);
 
   try {
     await apiFetch('/api/email/campaigns', {
@@ -2224,7 +2182,6 @@ async function submitEmailCampaign(mode) {
       false,
       state.emailMode === 'schedule' ? t('emailScheduleBtn') : t('emailSendNowBtn')
     );
-    setSubmitProgress(emailSubmitStatus, '');
   }
 }
 

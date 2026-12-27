@@ -1380,24 +1380,6 @@ select {
   }
 }
 
-.submit-progress-note {
-  margin-top: 10px;
-  padding: 10px 12px;
-  border-radius: var(--radius-sm);
-  background: var(--bg-ivory);
-  border: 1px solid var(--border-champagne);
-  color: var(--text-charcoal);
-  font-size: 13px;
-  font-weight: 500;
-  display: flex;
-  align-items: center;
-  gap: 9px;
-}
-
-.submit-progress-note[hidden] {
-  display: none;
-}
-
 @media (max-width: 1024px) {
   .email-grid {
     grid-template-columns: 1fr;

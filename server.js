@@ -215,6 +215,10 @@ app.get('/styles.css', (req, res) => {
   res.sendFile(path.join(PUBLIC_DIR, 'styles.css'));
 });
 
+app.get('/email-logo-a.png', (req, res) => {
+  res.sendFile(path.join(PUBLIC_DIR, 'email-logo-a.png'));
+});
+
 app.get('/login', (req, res) => {
   if (isAuthenticated(req)) {
     return res.redirect('/');
@@ -246,7 +250,7 @@ app.get('/api/email/unsubscribe', async (req, res) => {
 </head>
 <body style="margin:0;padding:40px 16px;background:#F7F5F2;font-family:Arial,Helvetica,sans-serif;color:#2F3337;">
   <main style="max-width:520px;margin:40px auto;background:#FFFFFF;border:1px solid #E8E4DE;border-top:4px solid #B8262E;border-radius:14px;padding:34px 28px;text-align:center;">
-    <div style="width:48px;height:48px;line-height:48px;border-radius:50%;background:#2F3337;color:#FFFFFF;font-family:Georgia,serif;font-size:24px;font-weight:bold;margin:0 auto 16px;">A</div>
+    <img src="/email-logo-a.png" width="48" height="48" alt="Alpha Kosmetik" style="display:block;width:48px;height:48px;border:0;border-radius:50%;margin:0 auto 16px;" />
     <h1 style="margin:0 0 12px;font-family:Georgia,serif;font-size:28px;color:#2F3337;">Sie wurden erfolgreich abgemeldet.</h1>
     ${safeEmailText}
     <p style="margin:0 0 22px;font-size:15px;line-height:1.6;color:#5B6066;">
