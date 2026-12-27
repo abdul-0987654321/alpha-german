@@ -140,7 +140,12 @@ const I18N = {
     emailBodyLabel: 'Nachricht (formelle «Sie»-Anrede)',
     emailBodyPlaceholder: 'Schreiben Sie Ihre Nachricht an Ihre Kundinnen und Kunden…',
     emailImageLabel: 'Bild anhängen (optional, z. B. Gutschein)',
-    emailImageUploading: 'Bild wird hochgeladen…',
+    emailImageUploading: 'Wird hochgeladen & gesendet…',
+    emailSubmittingNow: 'E-Mail-Versand wird gestartet…',
+    emailSubmittingSchedule: 'Newsletter wird geplant…',
+    postProgressUploading: 'Medien werden hochgeladen…',
+    postProgressSubmitting: 'Beitrag wird veröffentlicht…',
+    postProgressScheduling: 'Beitrag wird eingeplant…',
     errEmailImageInvalid: 'Bitte wählen Sie eine gültige Bilddatei (JPG oder PNG) aus.',
     errEmailImageUpload: 'Das Bild konnte nicht hochgeladen werden. Bitte versuchen Sie es erneut.',
     emailModeNow: 'Jetzt senden',
@@ -309,7 +314,12 @@ const I18N = {
     emailBodyLabel: 'Message (formal German "Sie" tone)',
     emailBodyPlaceholder: 'Write your message to subscribers…',
     emailImageLabel: 'Attach image (optional, e.g. gift voucher)',
-    emailImageUploading: 'Uploading image…',
+    emailImageUploading: 'Uploading & sending…',
+    emailSubmittingNow: 'Starting email send…',
+    emailSubmittingSchedule: 'Scheduling newsletter…',
+    postProgressUploading: 'Uploading media…',
+    postProgressSubmitting: 'Publishing post…',
+    postProgressScheduling: 'Scheduling post…',
     errEmailImageInvalid: 'Please select a valid image file (JPG or PNG).',
     errEmailImageUpload: 'Could not upload the image. Please try again.',
     emailModeNow: 'Send Now',
@@ -430,6 +440,7 @@ const scheduleFields = document.getElementById('scheduleFields');
 const scheduleDateInput = document.getElementById('scheduleDateInput');
 const scheduleTimeInput = document.getElementById('scheduleTimeInput');
 const submitPostBtn = document.getElementById('submitPostBtn');
+const postSubmitStatus = document.getElementById('postSubmitStatus');
 
 const phoneMediaBox = document.getElementById('phoneMediaBox');
 const phoneCaptionBox = document.getElementById('phoneCaptionBox');
@@ -463,6 +474,7 @@ const emailScheduleFields = document.getElementById('emailScheduleFields');
 const emailScheduleDateInput = document.getElementById('emailScheduleDateInput');
 const emailScheduleTimeInput = document.getElementById('emailScheduleTimeInput');
 const submitEmailCampaignBtn = document.getElementById('submitEmailCampaignBtn');
+const emailSubmitStatus = document.getElementById('emailSubmitStatus');
 const campaignsList = document.getElementById('campaignsList');
 const subActivePill = document.getElementById('subActivePill');
 const subUnsubPill = document.getElementById('subUnsubPill');
@@ -531,6 +543,40 @@ langBtns.forEach((btn) => {
 // ---------------------------------------------------------------------------
 // Helpers & Banners
 // ---------------------------------------------------------------------------
+function setButtonLoading(btn, loading, labelText) {
+  if (!btn) return;
+  btn.disabled = Boolean(loading);
+  btn.textContent = '';
+  if (loading) {
+    const spinner = document.createElement('span');
+    spinner.className = 'btn-spinner';
+    spinner.setAttribute('aria-hidden', 'true');
+    const txt = document.createElement('span');
+    txt.textContent = labelText || '';
+    btn.appendChild(spinner);
+    btn.appendChild(txt);
+  } else {
+    btn.textContent = labelText || '';
+  }
+}
+
+function setSubmitProgress(noteEl, message) {
+  if (!noteEl) return;
+  noteEl.textContent = '';
+  if (!message) {
+    noteEl.hidden = true;
+    return;
+  }
+  const spinner = document.createElement('span');
+  spinner.className = 'btn-spinner';
+  spinner.setAttribute('aria-hidden', 'true');
+  const txt = document.createElement('span');
+  txt.textContent = message;
+  noteEl.appendChild(spinner);
+  noteEl.appendChild(txt);
+  noteEl.hidden = false;
+}
+
 function showBanner(message, type = 'info') {
   globalBannerText.textContent = message;
   globalBanner.className = `banner visible ${type}`;
@@ -1261,13 +1307,18 @@ submitPostBtn.addEventListener('click', async () => {
   }
 
   state.submitting = true;
-  submitPostBtn.disabled = true;
-  submitPostBtn.textContent =
+  const submittingLabel =
     state.mode === 'schedule' ? t('submittingSchedule') : t('submittingNow');
+  setButtonLoading(submitPostBtn, true, submittingLabel);
+  setSubmitProgress(
+    postSubmitStatus,
+    state.mode === 'schedule' ? t('postProgressScheduling') : t('postProgressSubmitting')
+  );
 
   try {
     if (state.media.fromCanva && !state.media.publicUrl) {
-      submitPostBtn.textContent = t('transferringCanva');
+      setButtonLoading(submitPostBtn, true, t('transferringCanva'));
+      setSubmitProgress(postSubmitStatus, t('postProgressUploading'));
       const imgRes = await fetch(state.media.localPreviewUrl);
       if (!imgRes.ok) {
         throw new Error('Canva image could not be loaded.');
@@ -1278,8 +1329,11 @@ submitPostBtn.addEventListener('click', async () => {
         state.media.filename || 'canva-design.png',
         blob.type || 'image/png'
       );
-      submitPostBtn.textContent =
-        state.mode === 'schedule' ? t('submittingSchedule') : t('submittingNow');
+      setButtonLoading(submitPostBtn, true, submittingLabel);
+      setSubmitProgress(
+        postSubmitStatus,
+        state.mode === 'schedule' ? t('postProgressScheduling') : t('postProgressSubmitting')
+      );
     }
 
     if (!state.media.publicUrl) {
@@ -1312,9 +1366,12 @@ submitPostBtn.addEventListener('click', async () => {
     showBanner(err.message, 'error');
   } finally {
     state.submitting = false;
-    submitPostBtn.disabled = false;
-    submitPostBtn.textContent =
-      state.mode === 'schedule' ? t('submitSchedule') : t('submitNow');
+    setButtonLoading(
+      submitPostBtn,
+      false,
+      state.mode === 'schedule' ? t('submitSchedule') : t('submitNow')
+    );
+    setSubmitProgress(postSubmitStatus, '');
   }
 });
 
@@ -1700,7 +1757,7 @@ function startEmailAutoRefresh() {
     if (state.activeTab === 'email' && document.visibilityState === 'visible') {
       loadCampaigns({ silent: true });
     }
-  }, 6000);
+  }, 5000);
 }
 
 function stopEmailAutoRefresh() {
@@ -1873,6 +1930,13 @@ async function loadCampaigns({ silent = false } = {}) {
         card.appendChild(thumb);
       }
 
+      if (c.lastError) {
+        const errBox = document.createElement('div');
+        errBox.className = 'campaign-error';
+        errBox.textContent = c.lastError;
+        card.appendChild(errBox);
+      }
+
       if (c.status === 'scheduled' || c.status === 'draft') {
         const resumeBtn = document.createElement('button');
         resumeBtn.type = 'button';
@@ -2036,9 +2100,9 @@ async function handleEmailImageSelected(file) {
   if (emailImagePreviewBar) emailImagePreviewBar.hidden = false;
 
   if (submitEmailCampaignBtn) {
-    submitEmailCampaignBtn.disabled = true;
-    submitEmailCampaignBtn.textContent = t('emailImageUploading');
+    setButtonLoading(submitEmailCampaignBtn, true, t('emailImageUploading'));
   }
+  setSubmitProgress(emailSubmitStatus, t('emailImageUploading'));
 
   try {
     const publicUrl = await presignAndUploadBlob(
@@ -2066,11 +2130,12 @@ async function handleEmailImageSelected(file) {
     }
   } finally {
     state.emailImage.uploading = false;
-    if (submitEmailCampaignBtn) {
-      submitEmailCampaignBtn.disabled = false;
-      submitEmailCampaignBtn.textContent =
-        state.emailMode === 'schedule' ? t('emailScheduleBtn') : t('emailSendNowBtn');
-    }
+    setButtonLoading(
+      submitEmailCampaignBtn,
+      false,
+      state.emailMode === 'schedule' ? t('emailScheduleBtn') : t('emailSendNowBtn')
+    );
+    setSubmitProgress(emailSubmitStatus, '');
   }
 }
 
@@ -2116,7 +2181,15 @@ async function submitEmailCampaign(mode) {
     }
   }
 
-  submitEmailCampaignBtn.disabled = true;
+  const sendingLabel =
+    mode === 'schedule'
+      ? t('emailSubmittingSchedule')
+      : state.emailImage.publicUrl || state.emailImage.fallbackAttachment
+        ? t('emailImageUploading')
+        : t('emailSubmittingNow');
+  setButtonLoading(submitEmailCampaignBtn, true, sendingLabel);
+  setSubmitProgress(emailSubmitStatus, sendingLabel);
+
   try {
     await apiFetch('/api/email/campaigns', {
       method: 'POST',
@@ -2138,10 +2211,20 @@ async function submitEmailCampaign(mode) {
     resetEmailImageState();
     updateEmailSubjectHint();
     loadCampaigns({ silent: true });
+    setTimeout(() => {
+      if (state.activeTab === 'email') {
+        loadCampaigns({ silent: true });
+      }
+    }, 2500);
   } catch (err) {
     showBanner(err.message, 'error');
   } finally {
-    submitEmailCampaignBtn.disabled = false;
+    setButtonLoading(
+      submitEmailCampaignBtn,
+      false,
+      state.emailMode === 'schedule' ? t('emailScheduleBtn') : t('emailSendNowBtn')
+    );
+    setSubmitProgress(emailSubmitStatus, '');
   }
 }
 

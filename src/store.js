@@ -465,18 +465,27 @@ function normalizeCampaign(raw) {
     last_sent_index: Number(raw.last_sent_index || 0),
     daily_sent_count: Number(raw.daily_sent_count || 0),
     daily_sent_date: String(raw.daily_sent_date || ''),
+    lastError: String(raw.lastError || raw.last_error || ''),
     created_at: String(raw.created_at || ''),
     updated_at: String(raw.updated_at || ''),
   };
 }
 
+/**
+ * NOTE: Calls callAppsScript('saveToken', ...) directly instead of saveToken()
+ * so createCampaign's withLock() never deadlocks re-entrantly on writeQueue.
+ */
 async function persistCampaignImageFallback(campaignId, imageUrl) {
   if (!campaignId || !imageUrl) return;
   campaignImageFallbackCache.set(campaignId, imageUrl);
+  if (!hasAppsScriptConfig()) return;
   try {
-    await saveToken(`campaign_img_${campaignId}`, { url: imageUrl });
-  } catch {
-    // non-fatal; memory cache preserves imageUrl for active process
+    await callAppsScript('saveToken', {
+      key: `campaign_img_${campaignId}`,
+      value: JSON.stringify({ url: imageUrl }),
+    });
+  } catch (err) {
+    console.warn(`[Store] persistCampaignImageFallback(${campaignId}) warn:`, err.message);
   }
 }
 
@@ -485,15 +494,24 @@ async function hydrateCampaignImageIfMissing(campaign) {
   if (campaignImageFallbackCache.has(campaign.id)) {
     return { ...campaign, imageUrl: campaignImageFallbackCache.get(campaign.id) || '' };
   }
-  if (campaign.status !== 'scheduled' && campaign.status !== 'sending') {
+  if ((campaign.status !== 'scheduled' && campaign.status !== 'sending') || !hasAppsScriptConfig()) {
     return campaign;
   }
   try {
-    const tok = await getToken(`campaign_img_${campaign.id}`);
-    const resolved = tok && typeof tok.url === 'string' ? tok.url : '';
+    const res = await callAppsScript('getToken', { key: `campaign_img_${campaign.id}` });
+    let resolved = '';
+    if (res?.token?.value) {
+      try {
+        const parsed = JSON.parse(res.token.value);
+        resolved = typeof parsed?.url === 'string' ? parsed.url : '';
+      } catch {
+        resolved = '';
+      }
+    }
     campaignImageFallbackCache.set(campaign.id, resolved);
     return { ...campaign, imageUrl: resolved };
-  } catch {
+  } catch (err) {
+    console.warn(`[Store] hydrateCampaignImage(${campaign.id}) warn:`, err.message);
     return campaign;
   }
 }
@@ -672,7 +690,12 @@ export async function listCampaigns() {
   try {
     const res = await callAppsScript('listCampaigns');
     const normalized = sortDesc(res.campaigns || []);
-    return Promise.all(normalized.map(hydrateCampaignImageIfMissing));
+    // Hydrate sequentially so we do not trigger parallel Apps Script LockService contention
+    const hydrated = [];
+    for (const item of normalized) {
+      hydrated.push(await hydrateCampaignImageIfMissing(item));
+    }
+    return hydrated;
   } catch (err) {
     if (isUnknownActionError(err)) {
       warnAppsScriptUpgradeOnce();
@@ -698,6 +721,7 @@ export async function createCampaign(campInput) {
       last_sent_index: Number(campInput.last_sent_index || 0),
       daily_sent_count: Number(campInput.daily_sent_count || 0),
       daily_sent_date: String(campInput.daily_sent_date || ''),
+      lastError: String(campInput.lastError || ''),
       created_at: campInput.created_at || now,
       updated_at: now,
     };

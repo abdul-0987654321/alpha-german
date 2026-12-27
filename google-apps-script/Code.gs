@@ -45,6 +45,7 @@ var SHEET_SCHEMAS = {
     'last_sent_index',
     'daily_sent_count',
     'daily_sent_date',
+    'lastError',
     'created_at',
     'updated_at',
   ],
@@ -570,6 +571,7 @@ function doPost(e) {
         last_sent_index: String(payload.last_sent_index || '0'),
         daily_sent_count: String(payload.daily_sent_count || '0'),
         daily_sent_date: payload.daily_sent_date || '',
+        lastError: payload.lastError || '',
         created_at: payload.created_at || cNow,
         updated_at: payload.updated_at || cNow,
       };
@@ -621,6 +623,8 @@ function doPost(e) {
               payload.daily_sent_date !== undefined
                 ? payload.daily_sent_date
                 : existingCamp.daily_sent_date,
+            lastError:
+              payload.lastError !== undefined ? payload.lastError : existingCamp.lastError,
             created_at: existingCamp.created_at,
             updated_at: new Date().toISOString(),
           };

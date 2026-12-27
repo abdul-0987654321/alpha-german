@@ -1352,6 +1352,52 @@ select {
   display: block;
 }
 
+.campaign-error {
+  margin-top: 8px;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--danger-bg);
+  color: var(--danger-text);
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
+.btn-spinner {
+  display: inline-block;
+  width: 15px;
+  height: 15px;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: alphaSpin 0.7s linear infinite;
+  vertical-align: middle;
+  flex-shrink: 0;
+}
+
+@keyframes alphaSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.submit-progress-note {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-ivory);
+  border: 1px solid var(--border-champagne);
+  color: var(--text-charcoal);
+  font-size: 13px;
+  font-weight: 500;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.submit-progress-note[hidden] {
+  display: none;
+}
+
 @media (max-width: 1024px) {
   .email-grid {
     grid-template-columns: 1fr;

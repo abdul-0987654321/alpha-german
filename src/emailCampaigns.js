@@ -29,6 +29,7 @@ const TEST_EMAIL_BLOCKLIST = new Set([
 
 let seedPromise = null;
 let campaignRunInFlight = false;
+let pendingImmediateCampaignId = '';
 const campaignFallbackAttachments = new Map();
 
 export function setCampaignFallbackAttachment(campaignId, att) {
@@ -252,13 +253,23 @@ export function getCampaignRecipients(subscribers = []) {
 
 export async function processDueEmailCampaigns({ targetCampaignId = '' } = {}) {
   if (!isBrevoConfigured()) {
+    console.warn('[EmailCampaign] Skipped: BREVO_API_KEY missing.');
     return { skipped: true, reason: 'BREVO_API_KEY missing' };
   }
   if (campaignRunInFlight) {
+    console.log(
+      `[EmailCampaign] Run already in flight; queuing target=${targetCampaignId || 'ALL'}.`
+    );
+    if (targetCampaignId) {
+      pendingImmediateCampaignId = targetCampaignId;
+    }
     return { skipped: true, reason: 'Already processing' };
   }
 
   campaignRunInFlight = true;
+  console.log(
+    `[EmailCampaign] processDueEmailCampaigns started (target=${targetCampaignId || 'ALL'}).`
+  );
   try {
     await seedSubscribersFromCsv();
     const [campaigns, subscribers] = await Promise.all([
@@ -272,6 +283,12 @@ export async function processDueEmailCampaigns({ targetCampaignId = '' } = {}) {
     const stats = getTodayDailyStats(campaigns);
     let remainingDailyBudget = stats.remainingToday;
 
+    console.log(
+      `[EmailCampaign] Loaded ${campaigns.length} campaigns | mode=${
+        isTestCampaignMode ? `TEST(${config.email.campaignTestEmail})` : 'LIVE'
+      } | recipients=${activeSubscribers.length} | usedToday=${stats.usedToday}/${stats.limit} | remainingBudget=${remainingDailyBudget}`
+    );
+
     const nowMs = Date.now();
     const dueCampaigns = campaigns
       .filter((c) => {
@@ -282,37 +299,47 @@ export async function processDueEmailCampaigns({ targetCampaignId = '' } = {}) {
       })
       .sort((a, b) => (a.created_at || '').localeCompare(b.created_at || ''));
 
+    if (dueCampaigns.length === 0) {
+      console.log('[EmailCampaign] No due campaigns found.');
+    }
+
     for (const campaign of dueCampaigns) {
       if (activeSubscribers.length === 0) {
+        console.warn(`[EmailCampaign] Campaign ${campaign.id}: 0 active subscribers.`);
         await updateCampaign(campaign.id, {
           status: 'sent',
           total_recipients: 0,
+          lastError: '',
         });
         continue;
       }
 
       const startIndex = Math.max(0, Number(campaign.last_sent_index || 0));
       if (startIndex >= activeSubscribers.length) {
+        console.log(`[EmailCampaign] Campaign ${campaign.id} already completed.`);
         await updateCampaign(campaign.id, {
           status: 'sent',
           total_recipients: activeSubscribers.length,
+          lastError: '',
         });
         continue;
       }
 
       if (remainingDailyBudget <= 0) {
-        if (campaign.status !== 'sending') {
-          await updateCampaign(campaign.id, {
-            status: 'sending',
-            total_recipients: activeSubscribers.length,
-          });
-        }
+        const limitMsg = `Tageslimit erreicht (${stats.usedToday}/${stats.limit}) – wird morgen fortgesetzt.`;
+        console.warn(`[EmailCampaign] Campaign ${campaign.id}: ${limitMsg}`);
+        await updateCampaign(campaign.id, {
+          status: 'sending',
+          total_recipients: activeSubscribers.length,
+          lastError: limitMsg,
+        });
         break;
       }
 
       await updateCampaign(campaign.id, {
         status: 'sending',
         total_recipients: activeSubscribers.length,
+        lastError: '',
       });
 
       const endIndex = Math.min(activeSubscribers.length, startIndex + remainingDailyBudget);
@@ -320,6 +347,16 @@ export async function processDueEmailCampaigns({ targetCampaignId = '' } = {}) {
       let sentCount = Number(campaign.sent_count || 0);
       let campaignDailySent =
         campaign.daily_sent_date === stats.date ? Number(campaign.daily_sent_count || 0) : 0;
+      let lastBrevoError = '';
+
+      const fallbackAtt =
+        !campaign.imageUrl ? campaignFallbackAttachments.get(campaign.id) || null : null;
+
+      console.log(
+        `[EmailCampaign] Starting batch for ${campaign.id} ("${campaign.subject}") indices ${startIndex}..${
+          endIndex - 1
+        } | imageUrl=${campaign.imageUrl || 'none'} | fallbackAtt=${Boolean(fallbackAtt)}`
+      );
 
       for (let idx = startIndex; idx < endIndex; idx++) {
         const sub = activeSubscribers[idx];
@@ -335,8 +372,6 @@ export async function processDueEmailCampaigns({ targetCampaignId = '' } = {}) {
           unsubscribeUrl: unsubUrl,
           imageUrl: campaign.imageUrl || '',
         });
-        const fallbackAtt =
-          !campaign.imageUrl ? campaignFallbackAttachments.get(campaign.id) || null : null;
 
         try {
           await sendBrevoEmail({
@@ -353,10 +388,15 @@ export async function processDueEmailCampaigns({ targetCampaignId = '' } = {}) {
           sentCount += 1;
           campaignDailySent += 1;
           remainingDailyBudget -= 1;
+          console.log(
+            `[EmailCampaign] Sent ${idx + 1}/${activeSubscribers.length} to ${sub.email}`
+          );
         } catch (err) {
+          lastBrevoError = err.message || 'Brevo-Fehler';
           console.error(
-            `[Campaign ${campaign.id}] Failed sending to ${sub.email}:`,
-            err.message
+            `[EmailCampaign] Failed sending ${idx + 1}/${activeSubscribers.length} to ${sub.email}:`,
+            err.status || '',
+            lastBrevoError
           );
           // Stop batch immediately if Brevo daily/quota limit is hit
           if (err.status === 402 || err.status === 429) {
@@ -376,6 +416,7 @@ export async function processDueEmailCampaigns({ targetCampaignId = '' } = {}) {
             last_sent_index: cursor,
             daily_sent_count: campaignDailySent,
             daily_sent_date: stats.date,
+            ...(lastBrevoError ? { lastError: lastBrevoError } : {}),
           });
         }
 
@@ -386,6 +427,8 @@ export async function processDueEmailCampaigns({ targetCampaignId = '' } = {}) {
       if (isComplete) {
         campaignFallbackAttachments.delete(campaign.id);
       }
+      const finalError =
+        sentCount === startIndex && lastBrevoError ? lastBrevoError : '';
       await updateCampaign(campaign.id, {
         status: isComplete ? 'sent' : 'sending',
         total_recipients: activeSubscribers.length,
@@ -393,7 +436,14 @@ export async function processDueEmailCampaigns({ targetCampaignId = '' } = {}) {
         last_sent_index: cursor,
         daily_sent_count: campaignDailySent,
         daily_sent_date: stats.date,
+        lastError: finalError,
       });
+
+      console.log(
+        `[EmailCampaign] Finished campaign ${campaign.id}: sent=${sentCount}/${activeSubscribers.length}, status=${
+          isComplete ? 'sent' : 'sending'
+        }${finalError ? `, lastError=${finalError}` : ''}`
+      );
 
       // Notify ALERT_EMAIL_TO when a batch/campaign completes so admin has confirmation
       if (config.email.alertEmailTo && cursor > startIndex) {
@@ -421,8 +471,26 @@ export async function processDueEmailCampaigns({ targetCampaignId = '' } = {}) {
     }
 
     return { ok: true };
+  } catch (err) {
+    console.error('[EmailCampaign] Fatal batch error:', err);
+    if (targetCampaignId) {
+      await updateCampaign(targetCampaignId, {
+        lastError: err.message || 'Unbekannter Fehler beim E-Mail-Versand.',
+      }).catch(() => {});
+    }
+    throw err;
   } finally {
     campaignRunInFlight = false;
+    if (pendingImmediateCampaignId) {
+      const nextId = pendingImmediateCampaignId;
+      pendingImmediateCampaignId = '';
+      console.log(`[EmailCampaign] Triggering queued immediate campaign ${nextId}.`);
+      setImmediate(() => {
+        processDueEmailCampaigns({ targetCampaignId: nextId }).catch((err) => {
+          console.error('[EmailCampaign] Queued run error:', err.message);
+        });
+      });
+    }
   }
 }
 

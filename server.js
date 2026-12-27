@@ -1036,6 +1036,12 @@ app.post('/api/email/campaigns', async (req, res) => {
       daily_sent_date: '',
     });
 
+    console.log(
+      `[EmailCampaign] Created campaign ${campaign.id} (mode=${mode}, total=${activeCount}, imageUrl=${Boolean(
+        imageUrl
+      )}, fallbackAtt=${Boolean(!imageUrl && fallbackAtt?.content)})`
+    );
+
     if (
       !imageUrl &&
       fallbackAtt &&
@@ -1049,14 +1055,17 @@ app.post('/api/email/campaigns', async (req, res) => {
     }
 
     if (mode === 'now') {
-      // Run asynchronously so 300-email batch never hits Render's HTTP request timeout
-      processDueEmailCampaigns({ targetCampaignId: campaign.id }).catch((err) => {
-        console.error('[Email Campaign] Background send error:', err.message);
+      // Trigger immediately on next tick so 300-email batch never blocks the HTTP response
+      setImmediate(() => {
+        processDueEmailCampaigns({ targetCampaignId: campaign.id }).catch((err) => {
+          console.error('[EmailCampaign] Background send error:', err.message);
+        });
       });
     }
 
     res.status(201).json({ campaign });
   } catch (err) {
+    console.error('[EmailCampaign] Create error:', err.message);
     res.status(500).json({ error: err.message });
   }
 });
@@ -1068,13 +1077,16 @@ app.post('/api/email/campaigns/:id/send', async (req, res) => {
         error: 'Brevo ist noch nicht konfiguriert (BREVO_API_KEY fehlt).',
       });
     }
-    await updateCampaign(req.params.id, { status: 'sending', scheduled_at: '' });
-    processDueEmailCampaigns({ targetCampaignId: req.params.id }).catch((err) => {
-      console.error('[Email Campaign] Manual trigger error:', err.message);
+    await updateCampaign(req.params.id, { status: 'sending', scheduled_at: '', lastError: '' });
+    console.log(`[EmailCampaign] Manual trigger requested for ${req.params.id}`);
+    setImmediate(() => {
+      processDueEmailCampaigns({ targetCampaignId: req.params.id }).catch((err) => {
+        console.error('[EmailCampaign] Manual trigger error:', err.message);
+      });
     });
     res.json({ ok: true });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    res.status(err.status || 500).json({ error: err.message });
   }
 });
 
