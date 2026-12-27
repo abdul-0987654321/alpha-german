@@ -281,35 +281,43 @@ function buildTemplate8Svg({ title, subtitle }) {
   const subText = subtitle || 'Kundenerlebnis · Alpha Kosmetik Zürich';
 
   const headline = layoutTextBlock(quoteText, {
-    maxWidth: 840,
+    maxWidth: 880,
     maxLines: 5,
-    startFontSize: 64,
-    minFontSize: 30,
-    lineHeight: 1.24,
+    startFontSize: 76,
+    minFontSize: 38,
+    lineHeight: 1.2,
     isSerif: true,
     fontWeight: 600,
   });
 
   const sub = layoutTextBlock(subText, {
-    maxWidth: 780,
+    maxWidth: 840,
     maxLines: 2,
-    startFontSize: 26,
-    minFontSize: 18,
-    lineHeight: 1.35,
+    startFontSize: 34,
+    minFontSize: 22,
+    lineHeight: 1.32,
     isSerif: false,
     fontWeight: 500,
   });
 
-  const headlineBlockHeight = headline.lines.length * headline.lineHeightPx;
-  const centerY = 490;
-  const headlineStartY = Math.round(centerY - headlineBlockHeight / 2 + headline.fontSize * 0.72);
-  const subStartY = Math.round(headlineStartY + headlineBlockHeight + 28);
-  const quoteMarkY = Math.max(195, headlineStartY - headline.fontSize - 56);
+  const headlineBlockHeight =
+    (headline.lines.length - 1) * headline.lineHeightPx + headline.fontSize * 0.9;
+  const subBlockHeight =
+    sub.lines.length > 0
+      ? (sub.lines.length - 1) * sub.lineHeightPx + sub.fontSize * 0.9
+      : 0;
+  const gap = sub.lines.length > 0 ? 36 : 0;
+  const totalContentHeight = headlineBlockHeight + gap + subBlockHeight;
+
+  const blockTop = Math.max(245, Math.round(545 - totalContentHeight / 2));
+  const headlineStartY = Math.round(blockTop + headline.fontSize * 0.8);
+  const subStartY = Math.round(blockTop + headlineBlockHeight + gap + sub.fontSize * 0.8);
+  const quoteMarkY = Math.max(185, blockTop - 32);
 
   return `<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1080">
   <rect width="1080" height="1080" fill="${COLORS.offWhite}"/>
   <rect x="44" y="44" width="992" height="992" fill="none" stroke="${COLORS.graphite}" stroke-opacity="0.12" stroke-width="1.5"/>
-  <text x="540" y="${quoteMarkY}" text-anchor="middle" font-family="${SERIF_STACK}" font-size="136" font-weight="700" fill="${COLORS.red}" fill-opacity="0.88">“</text>
+  <text x="540" y="${quoteMarkY}" text-anchor="middle" font-family="${SERIF_STACK}" font-size="156" font-weight="700" fill="${COLORS.red}" fill-opacity="0.88">“</text>
   ${renderSvgTextLines(headline.lines, {
     x: 540,
     startY: headlineStartY,
@@ -330,8 +338,8 @@ function buildTemplate8Svg({ title, subtitle }) {
     fill: COLORS.mutedText,
     anchor: 'middle',
   })}
-  <rect x="480" y="902" width="120" height="3" fill="${COLORS.red}"/>
-  <text x="540" y="962" text-anchor="middle" font-family="${SANS_STACK}" font-size="22" font-weight="600" letter-spacing="6" fill="${COLORS.graphite}">ALPHA KOSMETIK</text>
+  <rect x="460" y="892" width="160" height="4" fill="${COLORS.red}"/>
+  <text x="540" y="960" text-anchor="middle" font-family="${SANS_STACK}" font-size="28" font-weight="700" letter-spacing="6" fill="${COLORS.graphite}">ALPHA KOSMETIK</text>
 </svg>`;
 }
 
@@ -343,45 +351,47 @@ function buildTemplate1OverlaySvg({ title, subtitle }) {
   const subText = subtitle || 'Medizinisches Studio · Zürich Bellevue';
 
   const headline = layoutTextBlock(headlineText, {
-    maxWidth: 916,
+    maxWidth: 936,
     maxLines: 2,
-    startFontSize: 58,
-    minFontSize: 30,
-    lineHeight: 1.16,
+    startFontSize: 72,
+    minFontSize: 38,
+    lineHeight: 1.14,
     isSerif: true,
-    fontWeight: 600,
+    fontWeight: 700,
   });
 
   const sub = layoutTextBlock(subText, {
-    maxWidth: 640,
-    maxLines: 1,
-    startFontSize: 26,
-    minFontSize: 18,
-    lineHeight: 1.25,
+    maxWidth: 575,
+    maxLines: headline.lines.length === 1 ? 2 : 1,
+    startFontSize: 32,
+    minFontSize: 22,
+    lineHeight: 1.24,
     isSerif: false,
     fontWeight: 400,
   });
 
-  const headlineStartY = headline.lines.length === 1 ? 886 : 860;
-  const subStartY = Math.min(1026, headlineStartY + headline.lines.length * headline.lineHeightPx + 14);
+  const headlineStartY = headline.lines.length === 1 ? 886 : 864;
+  const lastHeadlineBaseline =
+    headlineStartY + Math.max(0, headline.lines.length - 1) * headline.lineHeightPx;
+  const subStartY = Math.min(1018, lastHeadlineBaseline + 54);
 
   return `<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1080">
-  <!-- White outer frame borders around central photo (56, 56, 968, 738) -->
+  <!-- White outer frame borders around central photo (56, 56, 968, 728) -->
   <rect x="0" y="0" width="1080" height="56" fill="${COLORS.white}"/>
-  <rect x="0" y="0" width="56" height="802" fill="${COLORS.white}"/>
-  <rect x="1024" y="0" width="56" height="802" fill="${COLORS.white}"/>
-  <rect x="0" y="794" width="1080" height="8" fill="${COLORS.white}"/>
+  <rect x="0" y="0" width="56" height="790" fill="${COLORS.white}"/>
+  <rect x="1024" y="0" width="56" height="790" fill="${COLORS.white}"/>
+  <rect x="0" y="784" width="1080" height="6" fill="${COLORS.white}"/>
   <!-- Thin Deep Red accent bar directly above Graphite footer -->
-  <rect x="0" y="796" width="1080" height="6" fill="${COLORS.red}"/>
-  <!-- Solid Deep Graphite footer bar (~25% of canvas) -->
-  <rect x="0" y="802" width="1080" height="278" fill="${COLORS.graphite}"/>
+  <rect x="0" y="784" width="1080" height="6" fill="${COLORS.red}"/>
+  <!-- Solid Deep Graphite footer bar (~27% of canvas) -->
+  <rect x="0" y="790" width="1080" height="290" fill="${COLORS.graphite}"/>
   ${renderSvgTextLines(headline.lines, {
     x: 72,
     startY: headlineStartY,
     lineHeightPx: headline.lineHeightPx,
     fontSize: headline.fontSize,
     fontFamily: SERIF_STACK,
-    fontWeight: 600,
+    fontWeight: 700,
     fill: COLORS.white,
     anchor: 'start',
   })}
@@ -395,7 +405,7 @@ function buildTemplate1OverlaySvg({ title, subtitle }) {
     fill: '#DCD9D4',
     anchor: 'start',
   })}
-  <text x="1008" y="1026" text-anchor="end" font-family="${SANS_STACK}" font-size="20" font-weight="600" letter-spacing="4.5" fill="${COLORS.white}">ALPHA KOSMETIK</text>
+  <text x="1008" y="1018" text-anchor="end" font-family="${SANS_STACK}" font-size="25" font-weight="700" letter-spacing="4.5" fill="${COLORS.white}">ALPHA KOSMETIK</text>
 </svg>`;
 }
 
@@ -407,11 +417,11 @@ function buildTemplate9OverlaySvg({ title, subtitle }) {
   const badgeRaw = (subtitle || 'ZÜRICH · BELLEVUE').trim();
 
   const headline = layoutTextBlock(headlineText, {
-    maxWidth: 880,
+    maxWidth: 890,
     maxLines: 3,
-    startFontSize: 64,
-    minFontSize: 28,
-    lineHeight: 1.18,
+    startFontSize: 78,
+    minFontSize: 38,
+    lineHeight: 1.16,
     isSerif: true,
     fontWeight: 700,
   });
@@ -419,18 +429,18 @@ function buildTemplate9OverlaySvg({ title, subtitle }) {
   // Auto-fit pill badge width accurately for any subtitle
   const upperBadge = badgeRaw.toUpperCase();
   let badgeDisplay = upperBadge;
-  let badgeFontSize = 18;
-  const badgeLetterSpacing = 1.8;
+  let badgeFontSize = 24;
+  const badgeLetterSpacing = 2.0;
   const maxBadgeWidth = 880;
 
   while (
-    badgeFontSize > 14 &&
+    badgeFontSize > 16 &&
     estimateTextWidth(badgeDisplay, badgeFontSize, {
       isSerif: false,
-      fontWeight: 600,
+      fontWeight: 700,
       letterSpacing: badgeLetterSpacing,
     }) +
-      64 >
+      72 >
       maxBadgeWidth
   ) {
     badgeFontSize -= 1;
@@ -440,10 +450,10 @@ function buildTemplate9OverlaySvg({ title, subtitle }) {
     badgeDisplay.length > 10 &&
     estimateTextWidth(badgeDisplay, badgeFontSize, {
       isSerif: false,
-      fontWeight: 600,
+      fontWeight: 700,
       letterSpacing: badgeLetterSpacing,
     }) +
-      64 >
+      72 >
       maxBadgeWidth
   ) {
     badgeDisplay = `${badgeDisplay.slice(0, -2)}…`;
@@ -451,33 +461,33 @@ function buildTemplate9OverlaySvg({ title, subtitle }) {
 
   const badgeTextW = estimateTextWidth(badgeDisplay, badgeFontSize, {
     isSerif: false,
-    fontWeight: 600,
+    fontWeight: 700,
     letterSpacing: badgeLetterSpacing,
   });
-  const badgeWidth = Math.min(maxBadgeWidth, Math.max(220, Math.round(badgeTextW + 64)));
+  const badgeWidth = Math.min(maxBadgeWidth, Math.max(250, Math.round(badgeTextW + 72)));
   const badgeX = Math.round((1080 - badgeWidth) / 2);
 
   return `<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1080">
   <defs>
     <linearGradient id="topGrad" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="${COLORS.graphite}" stop-opacity="0.82"/>
-      <stop offset="65%" stop-color="${COLORS.graphite}" stop-opacity="0.38"/>
+      <stop offset="0%" stop-color="${COLORS.graphite}" stop-opacity="0.84"/>
+      <stop offset="65%" stop-color="${COLORS.graphite}" stop-opacity="0.42"/>
       <stop offset="100%" stop-color="${COLORS.graphite}" stop-opacity="0"/>
     </linearGradient>
     <linearGradient id="botGrad" x1="0" y1="0" x2="0" y2="1">
       <stop offset="0%" stop-color="${COLORS.graphite}" stop-opacity="0"/>
-      <stop offset="45%" stop-color="${COLORS.graphite}" stop-opacity="0.48"/>
-      <stop offset="100%" stop-color="${COLORS.graphite}" stop-opacity="0.86"/>
+      <stop offset="45%" stop-color="${COLORS.graphite}" stop-opacity="0.5"/>
+      <stop offset="100%" stop-color="${COLORS.graphite}" stop-opacity="0.88"/>
     </linearGradient>
   </defs>
-  <rect x="0" y="0" width="1080" height="440" fill="url(#topGrad)"/>
-  <rect x="0" y="720" width="1080" height="360" fill="url(#botGrad)"/>
+  <rect x="0" y="0" width="1080" height="480" fill="url(#topGrad)"/>
+  <rect x="0" y="700" width="1080" height="380" fill="url(#botGrad)"/>
   <!-- Thin inset Deep Red border frame -->
   <rect x="38" y="38" width="1004" height="1004" fill="none" stroke="${COLORS.red}" stroke-width="2.5"/>
   <!-- Bold crisp white serif headline at top -->
   ${renderSvgTextLines(headline.lines, {
     x: 540,
-    startY: 138,
+    startY: 148,
     lineHeightPx: headline.lineHeightPx,
     fontSize: headline.fontSize,
     fontFamily: SERIF_STACK,
@@ -485,10 +495,10 @@ function buildTemplate9OverlaySvg({ title, subtitle }) {
     fill: COLORS.white,
     anchor: 'middle',
   })}
-  <!-- Small #B8262E pill badge above ALPHA KOSMETIK -->
-  <rect x="${badgeX}" y="896" width="${badgeWidth}" height="46" rx="23" fill="${COLORS.red}"/>
-  <text x="540" y="926" text-anchor="middle" font-family="${SANS_STACK}" font-size="${badgeFontSize}" font-weight="600" letter-spacing="${badgeLetterSpacing}" fill="${COLORS.white}">${escapeXml(badgeDisplay)}</text>
-  <text x="540" y="992" text-anchor="middle" font-family="${SANS_STACK}" font-size="22" font-weight="600" letter-spacing="6" fill="${COLORS.white}">ALPHA KOSMETIK</text>
+  <!-- Pill badge above ALPHA KOSMETIK -->
+  <rect x="${badgeX}" y="874" width="${badgeWidth}" height="54" rx="27" fill="${COLORS.red}"/>
+  <text x="540" y="909" text-anchor="middle" font-family="${SANS_STACK}" font-size="${badgeFontSize}" font-weight="700" letter-spacing="${badgeLetterSpacing}" fill="${COLORS.white}">${escapeXml(badgeDisplay)}</text>
+  <text x="540" y="986" text-anchor="middle" font-family="${SANS_STACK}" font-size="28" font-weight="700" letter-spacing="6" fill="${COLORS.white}">ALPHA KOSMETIK</text>
 </svg>`;
 }
 
@@ -503,26 +513,28 @@ function buildTemplate3Svg({ title, subtitle }) {
   const headline = layoutTextBlock(headlineText, {
     maxWidth: 936,
     maxLines: 3,
-    startFontSize: 64,
-    minFontSize: 28,
-    lineHeight: 1.18,
+    startFontSize: 76,
+    minFontSize: 38,
+    lineHeight: 1.15,
     isSerif: true,
-    fontWeight: 600,
+    fontWeight: 700,
   });
 
   const sub = layoutTextBlock(subText, {
-    maxWidth: 380,
+    maxWidth: 396,
     maxLines: 6,
-    startFontSize: 27,
-    minFontSize: 18,
-    lineHeight: 1.4,
+    startFontSize: 34,
+    minFontSize: 22,
+    lineHeight: 1.34,
     isSerif: false,
     fontWeight: 400,
   });
 
-  const headlineStartY = 128;
-  const accentLineY = Math.max(290, headlineStartY + headline.lines.length * headline.lineHeightPx + 18);
-  const subStartY = Math.max(430, accentLineY + 68);
+  const headlineStartY = 126;
+  const lastHeadlineBaseline =
+    headlineStartY + Math.max(0, headline.lines.length - 1) * headline.lineHeightPx;
+  const accentLineY = Math.min(392, Math.max(260, Math.round(lastHeadlineBaseline + 36)));
+  const subStartY = Math.max(460, accentLineY + 62);
 
   return `<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1080">
   <rect width="1080" height="1080" fill="${COLORS.graphite}"/>
@@ -532,11 +544,11 @@ function buildTemplate3Svg({ title, subtitle }) {
     lineHeightPx: headline.lineHeightPx,
     fontSize: headline.fontSize,
     fontFamily: SERIF_STACK,
-    fontWeight: 600,
+    fontWeight: 700,
     fill: COLORS.white,
     anchor: 'start',
   })}
-  <rect x="72" y="${accentLineY}" width="116" height="4" fill="${COLORS.red}"/>
+  <rect x="72" y="${accentLineY}" width="124" height="4" fill="${COLORS.red}"/>
   ${renderSvgTextLines(sub.lines, {
     x: 72,
     startY: subStartY,
@@ -547,7 +559,7 @@ function buildTemplate3Svg({ title, subtitle }) {
     fill: '#E5E2DC',
     anchor: 'start',
   })}
-  <text x="72" y="998" text-anchor="start" font-family="${SANS_STACK}" font-size="20" font-weight="600" letter-spacing="5" fill="${COLORS.white}">ALPHA KOSMETIK</text>
+  <text x="72" y="996" text-anchor="start" font-family="${SANS_STACK}" font-size="25" font-weight="700" letter-spacing="4.5" fill="${COLORS.white}">ALPHA KOSMETIK</text>
 </svg>`;
 }
 
