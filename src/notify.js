@@ -113,6 +113,7 @@ export function buildPersonalCampaignEmail({
   rawBody = '',
   subscriberName = '',
   unsubscribeUrl = '',
+  imageUrl = '',
 } = {}) {
   const text = String(rawBody || '').trim();
   const paragraphs = text
@@ -127,6 +128,12 @@ export function buildPersonalCampaignEmail({
   const bodyParagraphsHtml = paragraphs
     .map((p) => `<p style="margin:0 0 14px;color:#2F3337;">${escapeHtml(p).replace(/\n/g, '<br/>')}</p>`)
     .join('');
+
+  const cleanImageUrl = String(imageUrl || '').trim();
+  const imageHtml =
+    /^https:\/\//i.test(cleanImageUrl)
+      ? `<p style="margin:16px 0;"><img src="${escapeHtml(cleanImageUrl)}" alt="Alpha Kosmetik" style="display:block;max-width:100%;height:auto;border-radius:8px;margin:16px 0;" /></p>`
+      : '';
 
   const inlineBookingHtml = hasBookingLink
     ? ''
@@ -160,6 +167,7 @@ export function buildPersonalCampaignEmail({
     </div>
     ${greetingHtml}
     ${bodyParagraphsHtml}
+    ${imageHtml}
     ${inlineBookingHtml}
     ${signatureHtml}
     ${unsubHtml}
@@ -187,6 +195,7 @@ export async function sendBrevoEmail({
   htmlContent,
   textContent = '',
   headers = null,
+  attachment = null,
 }) {
   if (!config.email.brevoApiKey) {
     const err = new Error('Brevo ist noch nicht konfiguriert (BREVO_API_KEY fehlt).');
@@ -214,6 +223,7 @@ export async function sendBrevoEmail({
     htmlContent,
     ...(textContent ? { textContent } : {}),
     ...(headers && typeof headers === 'object' ? { headers } : {}),
+    ...(Array.isArray(attachment) && attachment.length > 0 ? { attachment } : {}),
   };
 
   const res = await fetch('https://api.brevo.com/v3/smtp/email', {

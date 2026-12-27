@@ -1296,6 +1296,62 @@ select {
   line-height: 1.45;
 }
 
+.email-image-preview {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-ivory);
+  border: 1px solid var(--border-champagne);
+}
+
+.email-image-preview[hidden] {
+  display: none;
+}
+
+.email-image-preview img {
+  width: 64px;
+  height: 64px;
+  object-fit: contain;
+  border-radius: 6px;
+  background: var(--surface-white);
+  border: 1px solid var(--border-champagne);
+  flex-shrink: 0;
+}
+
+.email-image-meta {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.email-image-meta span {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-charcoal);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 240px;
+}
+
+.campaign-thumb {
+  margin-top: 8px;
+  max-width: 120px;
+  max-height: 120px;
+  border-radius: 6px;
+  border: 1px solid var(--border-champagne);
+  object-fit: contain;
+  background: var(--surface-white);
+  display: block;
+}
+
 @media (max-width: 1024px) {
   .email-grid {
     grid-template-columns: 1fr;

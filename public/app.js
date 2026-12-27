@@ -139,6 +139,10 @@ const I18N = {
     emailAiGenerating: 'Newsletter wird erstellt…',
     emailBodyLabel: 'Nachricht (formelle «Sie»-Anrede)',
     emailBodyPlaceholder: 'Schreiben Sie Ihre Nachricht an Ihre Kundinnen und Kunden…',
+    emailImageLabel: 'Bild anhängen (optional, z. B. Gutschein)',
+    emailImageUploading: 'Bild wird hochgeladen…',
+    errEmailImageInvalid: 'Bitte wählen Sie eine gültige Bilddatei (JPG oder PNG) aus.',
+    errEmailImageUpload: 'Das Bild konnte nicht hochgeladen werden. Bitte versuchen Sie es erneut.',
     emailModeNow: 'Jetzt senden',
     emailModeSchedule: 'Später planen',
     emailSendNowBtn: 'Jetzt senden',
@@ -304,6 +308,10 @@ const I18N = {
     emailAiGenerating: 'Generating newsletter…',
     emailBodyLabel: 'Message (formal German "Sie" tone)',
     emailBodyPlaceholder: 'Write your message to subscribers…',
+    emailImageLabel: 'Attach image (optional, e.g. gift voucher)',
+    emailImageUploading: 'Uploading image…',
+    errEmailImageInvalid: 'Please select a valid image file (JPG or PNG).',
+    errEmailImageUpload: 'Could not upload the image. Please try again.',
     emailModeNow: 'Send Now',
     emailModeSchedule: 'Schedule Later',
     emailSendNowBtn: 'Send Now',
@@ -349,6 +357,13 @@ const state = {
   },
   mode: 'now', // 'now' | 'schedule'
   emailMode: 'now', // 'now' | 'schedule'
+  emailImage: {
+    publicUrl: '',
+    localPreviewUrl: '',
+    filename: '',
+    uploading: false,
+    fallbackAttachment: null,
+  },
   submitting: false,
   canvaGenerating: false,
   canvaTemplatesLoaded: false,
@@ -437,6 +452,11 @@ const emailSubjectInput = document.getElementById('emailSubjectInput');
 const emailSubjectHint = document.getElementById('emailSubjectHint');
 const generateEmailAiBtn = document.getElementById('generateEmailAiBtn');
 const emailBodyInput = document.getElementById('emailBodyInput');
+const emailImageInput = document.getElementById('emailImageInput');
+const emailImagePreviewBar = document.getElementById('emailImagePreviewBar');
+const emailImagePreviewImg = document.getElementById('emailImagePreviewImg');
+const emailImageName = document.getElementById('emailImageName');
+const removeEmailImageBtn = document.getElementById('removeEmailImageBtn');
 const emailModeNowBtn = document.getElementById('emailModeNowBtn');
 const emailModeScheduleBtn = document.getElementById('emailModeScheduleBtn');
 const emailScheduleFields = document.getElementById('emailScheduleFields');
@@ -674,12 +694,7 @@ function uploadFileWithProgress(uploadUrl, fileOrBlob, contentType, onProgress) 
   });
 }
 
-async function uploadBlobToZernio(fileOrBlob, filename, contentType) {
-  uploadProgress.classList.add('visible');
-  progressBarFill.style.width = '5%';
-  progressStatusText.textContent = t('uploadPrep');
-  progressPercentText.textContent = '5%';
-
+async function presignAndUploadBlob(fileOrBlob, filename, contentType, onProgress) {
   const presign = await apiFetch('/api/media/presign', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -689,9 +704,18 @@ async function uploadBlobToZernio(fileOrBlob, filename, contentType) {
       size: fileOrBlob.size,
     }),
   });
+  await uploadFileWithProgress(presign.uploadUrl, fileOrBlob, contentType, onProgress);
+  return presign.publicUrl;
+}
+
+async function uploadBlobToZernio(fileOrBlob, filename, contentType) {
+  uploadProgress.classList.add('visible');
+  progressBarFill.style.width = '5%';
+  progressStatusText.textContent = t('uploadPrep');
+  progressPercentText.textContent = '5%';
 
   progressStatusText.textContent = t('uploading');
-  await uploadFileWithProgress(presign.uploadUrl, fileOrBlob, contentType, (pct) => {
+  const publicUrl = await presignAndUploadBlob(fileOrBlob, filename, contentType, (pct) => {
     const scaled = Math.max(10, pct);
     progressBarFill.style.width = `${scaled}%`;
     progressPercentText.textContent = `${scaled}%`;
@@ -703,7 +727,7 @@ async function uploadBlobToZernio(fileOrBlob, filename, contentType) {
     uploadProgress.classList.remove('visible');
   }, 900);
 
-  return presign.publicUrl;
+  return publicUrl;
 }
 
 function resetMediaState() {
@@ -1841,6 +1865,14 @@ async function loadCampaigns({ silent = false } = {}) {
       card.appendChild(head);
       card.appendChild(meta);
 
+      if (c.imageUrl) {
+        const thumb = document.createElement('img');
+        thumb.className = 'campaign-thumb';
+        thumb.src = c.imageUrl;
+        thumb.alt = c.subject || 'Bild';
+        card.appendChild(thumb);
+      }
+
       if (c.status === 'scheduled' || c.status === 'draft') {
         const resumeBtn = document.createElement('button');
         resumeBtn.type = 'button';
@@ -1929,8 +1961,137 @@ if (generateEmailAiBtn) {
   });
 }
 
+function resetEmailImageState() {
+  if (
+    state.emailImage.localPreviewUrl &&
+    state.emailImage.localPreviewUrl.startsWith('blob:')
+  ) {
+    URL.revokeObjectURL(state.emailImage.localPreviewUrl);
+  }
+  state.emailImage = {
+    publicUrl: '',
+    localPreviewUrl: '',
+    filename: '',
+    uploading: false,
+    fallbackAttachment: null,
+  };
+  if (emailImageInput) emailImageInput.value = '';
+  if (emailImagePreviewImg) emailImagePreviewImg.removeAttribute('src');
+  if (emailImageName) emailImageName.textContent = '';
+  if (emailImagePreviewBar) emailImagePreviewBar.hidden = true;
+}
+
+function readFileAsBase64(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const str = String(reader.result || '');
+      const idx = str.indexOf(',');
+      resolve(idx >= 0 ? str.slice(idx + 1) : str);
+    };
+    reader.onerror = () => reject(new Error('Datei konnte nicht gelesen werden.'));
+    reader.readAsDataURL(file);
+  });
+}
+
+async function handleEmailImageSelected(file) {
+  if (!file) return;
+  hideBanner();
+
+  const isImage =
+    file.type.startsWith('image/') ||
+    /\.(jpe?g|jfif|png|webp|avif|gif|bmp|heic|heif)$/i.test(file.name);
+  if (!isImage) {
+    showBanner(t('errEmailImageInvalid'), 'error');
+    if (emailImageInput) emailImageInput.value = '';
+    return;
+  }
+
+  let uploadFile = file;
+  try {
+    uploadFile = await ensureInstagramSafeImage(file);
+  } catch (err) {
+    showBanner(err.message || t('errEmailImageInvalid'), 'error');
+    resetEmailImageState();
+    return;
+  }
+
+  if (
+    state.emailImage.localPreviewUrl &&
+    state.emailImage.localPreviewUrl.startsWith('blob:')
+  ) {
+    URL.revokeObjectURL(state.emailImage.localPreviewUrl);
+  }
+
+  const localUrl = URL.createObjectURL(uploadFile);
+  state.emailImage = {
+    publicUrl: '',
+    localPreviewUrl: localUrl,
+    filename: uploadFile.name,
+    uploading: true,
+    fallbackAttachment: null,
+  };
+  if (emailImagePreviewImg) emailImagePreviewImg.src = localUrl;
+  if (emailImageName) emailImageName.textContent = uploadFile.name;
+  if (emailImagePreviewBar) emailImagePreviewBar.hidden = false;
+
+  if (submitEmailCampaignBtn) {
+    submitEmailCampaignBtn.disabled = true;
+    submitEmailCampaignBtn.textContent = t('emailImageUploading');
+  }
+
+  try {
+    const publicUrl = await presignAndUploadBlob(
+      uploadFile,
+      uploadFile.name,
+      uploadFile.type || 'image/jpeg'
+    );
+    state.emailImage.publicUrl = publicUrl;
+  } catch (presignErr) {
+    // Fallback to inline Brevo attachment only if R2 presign is unavailable and file <= 6 MB
+    if (uploadFile.size <= 6 * 1024 * 1024) {
+      try {
+        const b64 = await readFileAsBase64(uploadFile);
+        state.emailImage.fallbackAttachment = {
+          name: uploadFile.name,
+          content: b64,
+        };
+      } catch {
+        showBanner(presignErr.message || t('errEmailImageUpload'), 'error');
+        resetEmailImageState();
+      }
+    } else {
+      showBanner(presignErr.message || t('errEmailImageUpload'), 'error');
+      resetEmailImageState();
+    }
+  } finally {
+    state.emailImage.uploading = false;
+    if (submitEmailCampaignBtn) {
+      submitEmailCampaignBtn.disabled = false;
+      submitEmailCampaignBtn.textContent =
+        state.emailMode === 'schedule' ? t('emailScheduleBtn') : t('emailSendNowBtn');
+    }
+  }
+}
+
+if (emailImageInput) {
+  emailImageInput.addEventListener('change', (e) => {
+    const file = e.target.files?.[0];
+    if (file) handleEmailImageSelected(file);
+  });
+}
+
+if (removeEmailImageBtn) {
+  removeEmailImageBtn.addEventListener('click', resetEmailImageState);
+}
+
 async function submitEmailCampaign(mode) {
   hideBanner();
+  if (state.emailImage.uploading) {
+    showBanner(t('emailImageUploading'), 'error');
+    return;
+  }
+
   const subject = emailSubjectInput.value.trim();
   const body = emailBodyInput.value.trim();
 
@@ -1963,6 +2124,10 @@ async function submitEmailCampaign(mode) {
       body: JSON.stringify({
         subject,
         body,
+        imageUrl: state.emailImage.publicUrl || '',
+        fallbackAttachment: !state.emailImage.publicUrl
+          ? state.emailImage.fallbackAttachment
+          : null,
         mode,
         scheduled_at: scheduledAt,
       }),
@@ -1970,6 +2135,7 @@ async function submitEmailCampaign(mode) {
     showBanner(mode === 'schedule' ? t('okCampScheduled') : t('okCampStarted'), 'success');
     emailSubjectInput.value = '';
     emailBodyInput.value = '';
+    resetEmailImageState();
     updateEmailSubjectHint();
     loadCampaigns({ silent: true });
   } catch (err) {

@@ -37,6 +37,7 @@ var SHEET_SCHEMAS = {
     'id',
     'subject',
     'body',
+    'imageUrl',
     'scheduled_at',
     'status',
     'total_recipients',
@@ -561,6 +562,7 @@ function doPost(e) {
         id: payload.id || Utilities.getUuid(),
         subject: payload.subject || '',
         body: payload.body || '',
+        imageUrl: payload.imageUrl || '',
         scheduled_at: payload.scheduled_at || '',
         status: payload.status || 'draft',
         total_recipients: String(payload.total_recipients || '0'),
@@ -595,6 +597,7 @@ function doPost(e) {
             id: existingCamp.id,
             subject: payload.subject !== undefined ? payload.subject : existingCamp.subject,
             body: payload.body !== undefined ? payload.body : existingCamp.body,
+            imageUrl: payload.imageUrl !== undefined ? payload.imageUrl : existingCamp.imageUrl,
             scheduled_at:
               payload.scheduled_at !== undefined ? payload.scheduled_at : existingCamp.scheduled_at,
             status: payload.status !== undefined ? payload.status : existingCamp.status,

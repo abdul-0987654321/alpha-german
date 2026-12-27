@@ -373,6 +373,23 @@
             </div>
 
             <div class="field">
+              <label class="field-label" for="emailImageInput" data-i18n="emailImageLabel">Bild anhängen (optional, z. B. Gutschein)</label>
+              <input
+                id="emailImageInput"
+                type="file"
+                accept="image/jpeg,image/png,image/webp,image/*"
+                class="input"
+              />
+              <div id="emailImagePreviewBar" class="email-image-preview" hidden>
+                <img id="emailImagePreviewImg" src="" alt="Vorschau" />
+                <div class="email-image-meta">
+                  <span id="emailImageName"></span>
+                  <button type="button" id="removeEmailImageBtn" class="btn btn-ghost" data-i18n="removeBtn">Entfernen</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="field">
               <div class="mode-toggle" role="group">
                 <button
                   type="button"

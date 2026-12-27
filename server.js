@@ -64,6 +64,7 @@ import {
   parseSubscriberCsvText,
   isValidImportEmail,
   getCampaignRecipients,
+  setCampaignFallbackAttachment,
   sendCampaignTestEmail,
   getTodayDailyStats,
   processDueEmailCampaigns,
@@ -207,7 +208,7 @@ app.post('/webhooks/zernio', express.raw({ type: 'application/json' }), async (r
 // ---------------------------------------------------------------------------
 // 3. Body Parsers & Public Auth Routes
 // ---------------------------------------------------------------------------
-app.use(express.json({ limit: '2mb' }));
+app.use(express.json({ limit: '12mb' }));
 app.use(express.urlencoded({ extended: false }));
 
 app.get('/styles.css', (req, res) => {
@@ -972,8 +973,8 @@ app.post('/api/email/campaigns/ai', async (req, res) => {
 
 app.post('/api/email/test', async (req, res) => {
   try {
-    const { subject, body, testEmail } = req.body || {};
-    await sendCampaignTestEmail({ subject, body, testEmail });
+    const { subject, body, testEmail, imageUrl } = req.body || {};
+    await sendCampaignTestEmail({ subject, body, testEmail, imageUrl });
     res.json({ ok: true });
   } catch (err) {
     res.status(err.status || 500).json({
@@ -992,6 +993,8 @@ app.post('/api/email/campaigns', async (req, res) => {
 
     const subject = String(req.body?.subject || '').trim();
     const body = String(req.body?.body || '').trim();
+    const imageUrl = String(req.body?.imageUrl || req.body?.image_url || '').trim();
+    const fallbackAtt = req.body?.fallbackAttachment || null;
     const mode = req.body?.mode === 'schedule' ? 'schedule' : 'now';
     const scheduledAt = mode === 'schedule' ? String(req.body?.scheduled_at || '').trim() : '';
 
@@ -1000,6 +1003,17 @@ app.post('/api/email/campaigns', async (req, res) => {
     }
     if (!body) {
       return res.status(400).json({ error: 'Bitte geben Sie eine Nachricht ein.' });
+    }
+    if (imageUrl) {
+      let validHttps = false;
+      try {
+        validHttps = new URL(imageUrl).protocol === 'https:';
+      } catch {
+        validHttps = false;
+      }
+      if (!validHttps) {
+        return res.status(400).json({ error: 'Bitte eine gültige HTTPS-Bildadresse verwenden.' });
+      }
     }
     if (mode === 'schedule' && !scheduledAt) {
       return res.status(400).json({ error: 'Bitte wählen Sie Datum und Uhrzeit für den Versand.' });
@@ -1012,6 +1026,7 @@ app.post('/api/email/campaigns', async (req, res) => {
     const campaign = await createCampaign({
       subject,
       body,
+      imageUrl,
       scheduled_at: scheduledAt,
       status: mode === 'schedule' ? 'scheduled' : 'sending',
       total_recipients: activeCount,
@@ -1020,6 +1035,18 @@ app.post('/api/email/campaigns', async (req, res) => {
       daily_sent_count: 0,
       daily_sent_date: '',
     });
+
+    if (
+      !imageUrl &&
+      fallbackAtt &&
+      typeof fallbackAtt.content === 'string' &&
+      typeof fallbackAtt.name === 'string'
+    ) {
+      setCampaignFallbackAttachment(campaign.id, {
+        name: fallbackAtt.name.slice(0, 120),
+        content: fallbackAtt.content,
+      });
+    }
 
     if (mode === 'now') {
       // Run asynchronously so 300-email batch never hits Render's HTTP request timeout

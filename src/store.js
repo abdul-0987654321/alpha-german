@@ -5,6 +5,7 @@ import { config } from './config.js';
 
 const LOCAL_STORE_PATH = path.resolve(process.cwd(), 'data', 'store.json');
 const tokenMemoryCache = new Map();
+const campaignImageFallbackCache = new Map();
 
 let writeQueue = Promise.resolve();
 function withLock(fn) {
@@ -449,10 +450,14 @@ function normalizeSubscriber(raw) {
 
 function normalizeCampaign(raw) {
   if (!raw || !raw.id) return null;
+  const id = String(raw.id);
+  const directImg = String(raw.imageUrl || raw.image_url || '').trim();
+  const cachedImg = directImg || campaignImageFallbackCache.get(id) || '';
   return {
-    id: String(raw.id),
+    id,
     subject: String(raw.subject || ''),
     body: String(raw.body || ''),
+    imageUrl: cachedImg,
     scheduled_at: String(raw.scheduled_at || ''),
     status: String(raw.status || 'draft').toLowerCase(),
     total_recipients: Number(raw.total_recipients || 0),
@@ -463,6 +468,34 @@ function normalizeCampaign(raw) {
     created_at: String(raw.created_at || ''),
     updated_at: String(raw.updated_at || ''),
   };
+}
+
+async function persistCampaignImageFallback(campaignId, imageUrl) {
+  if (!campaignId || !imageUrl) return;
+  campaignImageFallbackCache.set(campaignId, imageUrl);
+  try {
+    await saveToken(`campaign_img_${campaignId}`, { url: imageUrl });
+  } catch {
+    // non-fatal; memory cache preserves imageUrl for active process
+  }
+}
+
+async function hydrateCampaignImageIfMissing(campaign) {
+  if (!campaign || campaign.imageUrl) return campaign;
+  if (campaignImageFallbackCache.has(campaign.id)) {
+    return { ...campaign, imageUrl: campaignImageFallbackCache.get(campaign.id) || '' };
+  }
+  if (campaign.status !== 'scheduled' && campaign.status !== 'sending') {
+    return campaign;
+  }
+  try {
+    const tok = await getToken(`campaign_img_${campaign.id}`);
+    const resolved = tok && typeof tok.url === 'string' ? tok.url : '';
+    campaignImageFallbackCache.set(campaign.id, resolved);
+    return { ...campaign, imageUrl: resolved };
+  } catch {
+    return campaign;
+  }
 }
 
 export async function listSubscribers() {
@@ -638,7 +671,8 @@ export async function listCampaigns() {
 
   try {
     const res = await callAppsScript('listCampaigns');
-    return sortDesc(res.campaigns || []);
+    const normalized = sortDesc(res.campaigns || []);
+    return Promise.all(normalized.map(hydrateCampaignImageIfMissing));
   } catch (err) {
     if (isUnknownActionError(err)) {
       warnAppsScriptUpgradeOnce();
@@ -656,6 +690,7 @@ export async function createCampaign(campInput) {
       id: campInput.id || crypto.randomUUID(),
       subject: String(campInput.subject || ''),
       body: String(campInput.body || ''),
+      imageUrl: String(campInput.imageUrl || '').trim(),
       scheduled_at: String(campInput.scheduled_at || ''),
       status: String(campInput.status || 'draft'),
       total_recipients: Number(campInput.total_recipients || 0),
@@ -680,7 +715,12 @@ export async function createCampaign(campInput) {
 
     try {
       const res = await callAppsScript('saveCampaign', camp);
-      return normalizeCampaign(res.campaign || camp);
+      const saved = normalizeCampaign(res.campaign || camp);
+      if (camp.imageUrl && (!res.campaign || !res.campaign.imageUrl)) {
+        await persistCampaignImageFallback(saved.id, camp.imageUrl);
+        return { ...saved, imageUrl: camp.imageUrl };
+      }
+      return saved;
     } catch (err) {
       if (isUnknownActionError(err)) {
         warnAppsScriptUpgradeOnce();

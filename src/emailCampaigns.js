@@ -29,6 +29,16 @@ const TEST_EMAIL_BLOCKLIST = new Set([
 
 let seedPromise = null;
 let campaignRunInFlight = false;
+const campaignFallbackAttachments = new Map();
+
+export function setCampaignFallbackAttachment(campaignId, att) {
+  if (!campaignId || !att?.content || !att?.name) return;
+  if (campaignFallbackAttachments.size > 20) {
+    const firstKey = campaignFallbackAttachments.keys().next().value;
+    campaignFallbackAttachments.delete(firstKey);
+  }
+  campaignFallbackAttachments.set(campaignId, [{ name: att.name, content: att.content }]);
+}
 
 function getZurichDateString(date = new Date()) {
   return new Intl.DateTimeFormat('en-CA', {
@@ -179,7 +189,7 @@ function buildUnsubscribeUrl(email) {
   return `${base}/api/email/unsubscribe?email=${encodeURIComponent(email)}`;
 }
 
-export async function sendCampaignTestEmail({ subject, body, testEmail }) {
+export async function sendCampaignTestEmail({ subject, body, testEmail, imageUrl = '' }) {
   const target = String(testEmail || config.email.alertEmailTo || '').trim();
   if (!target) {
     const err = new Error('Bitte geben Sie eine Test-E-Mail-Adresse ein oder setzen Sie ALERT_EMAIL_TO.');
@@ -193,6 +203,7 @@ export async function sendCampaignTestEmail({ subject, body, testEmail }) {
       body || 'Entdecken Sie unsere neuesten Behandlungen im Herzen von Zürich am Bellevue.',
     subscriberName: 'Test-Empfänger',
     unsubscribeUrl: unsubUrl,
+    imageUrl,
   });
 
   await sendBrevoEmail({
@@ -322,7 +333,10 @@ export async function processDueEmailCampaigns({ targetCampaignId = '' } = {}) {
           rawBody: campaign.body,
           subscriberName: sub.name,
           unsubscribeUrl: unsubUrl,
+          imageUrl: campaign.imageUrl || '',
         });
+        const fallbackAtt =
+          !campaign.imageUrl ? campaignFallbackAttachments.get(campaign.id) || null : null;
 
         try {
           await sendBrevoEmail({
@@ -331,6 +345,7 @@ export async function processDueEmailCampaigns({ targetCampaignId = '' } = {}) {
             subject: subjectLine,
             htmlContent,
             textContent,
+            attachment: fallbackAtt,
             ...(config.email.includeListUnsubscribe
               ? { headers: { 'List-Unsubscribe': `<${unsubUrl}>` } }
               : {}),
@@ -368,6 +383,9 @@ export async function processDueEmailCampaigns({ targetCampaignId = '' } = {}) {
       }
 
       const isComplete = cursor >= activeSubscribers.length;
+      if (isComplete) {
+        campaignFallbackAttachments.delete(campaign.id);
+      }
       await updateCampaign(campaign.id, {
         status: isComplete ? 'sent' : 'sending',
         total_recipients: activeSubscribers.length,
