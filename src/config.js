@@ -90,10 +90,18 @@ export const config = {
     brevoApiKey: cleanEnvValue(process.env.BREVO_API_KEY),
     emailFrom: cleanEnvValue(process.env.EMAIL_FROM) || 'info@alpha-kosmetik.ch',
     emailFromName: cleanEnvValue(process.env.EMAIL_FROM_NAME) || 'Alpha Kosmetik',
+    alertEmailFrom:
+      cleanEnvValue(process.env.ALERT_EMAIL_FROM) ||
+      cleanEnvValue(process.env.EMAIL_FROM) ||
+      'info@alpha-kosmetik.ch',
     dailyLimit: Math.max(1, Number(process.env.DAILY_EMAIL_LIMIT) || 300),
     alertEmailTo: cleanEnvValue(process.env.ALERT_EMAIL_TO || process.env.ADMIN_EMAIL),
     includeListUnsubscribe:
       String(process.env.INCLUDE_LIST_UNSUBSCRIBE || 'true').trim().toLowerCase() !== 'false',
+    socialInstagramUrl:
+      cleanEnvValue(process.env.SOCIAL_INSTAGRAM_URL) ||
+      'https://www.instagram.com/alphakosmetik/',
+    socialFacebookUrl: cleanEnvValue(process.env.SOCIAL_FACEBOOK_URL),
     campaignTestEmail: cleanEnvValue(process.env.CAMPAIGN_TEST_EMAIL),
     campaignTestCount: Math.min(
       300,

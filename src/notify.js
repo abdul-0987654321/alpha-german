@@ -145,9 +145,33 @@ export function buildPersonalCampaignEmail({
     ? ''
     : 'Termine können Sie bei Bedarf jederzeit online vereinbaren: https://alpha-kosmetik.ch/online-termine/';
 
-  const signatureHtml = `<div style="margin:24px 0 16px;padding-top:16px;border-top:1px solid #EAE6DF;font-size:14.5px;color:#2F3337;line-height:1.6;">Herzliche Grüsse<br/><strong>Claudete</strong><br/><span style="font-size:13px;color:#5B6066;">Alpha Kosmetik · Gottfried-Keller-Strasse 7, 8001 Zürich · 078 626 09 88</span></div>`;
+  const signatureHtml = `<div style="margin:24px 0 0;padding-top:16px;border-top:1px solid #EAE6DF;font-size:14.5px;color:#2F3337;line-height:1.6;">Herzliche Grüsse<br/><strong>Claudete</strong><br/><span style="font-size:13px;color:#5B6066;">Alpha Kosmetik · Gottfried-Keller-Strasse 7, 8001 Zürich · 078 626 09 88</span></div>`;
   const signatureText =
     'Herzliche Grüsse\nClaudete\nAlpha Kosmetik\nGottfried-Keller-Strasse 7, 8001 Zürich · 078 626 09 88';
+
+  const igUrl = String(config.email.socialInstagramUrl || '').trim();
+  const fbUrl = String(config.email.socialFacebookUrl || '').trim();
+  const socialItems = [];
+  if (/^https?:\/\//i.test(igUrl)) {
+    socialItems.push({ label: 'Instagram', url: igUrl });
+  }
+  if (/^https?:\/\//i.test(fbUrl)) {
+    socialItems.push({ label: 'Facebook', url: fbUrl });
+  }
+
+  const socialHtml =
+    socialItems.length > 0
+      ? `<p style="margin:8px 0 0;font-size:13px;color:#5A6066;">Folgen Sie uns: ${socialItems
+          .map(
+            (s) =>
+              `<a href="${escapeHtml(s.url)}" style="color:#2F3337;text-decoration:underline;">${s.label}</a>`
+          )
+          .join(' &middot; ')}</p>`
+      : '';
+  const socialText =
+    socialItems.length > 0
+      ? `Folgen Sie uns:\n${socialItems.map((s) => `${s.label}: ${s.url}`).join('\n')}`
+      : '';
 
   const unsubHtml = unsubscribeUrl
     ? `<p style="margin:16px 0 0;font-size:12px;color:#7A7F85;">Falls Sie keine weiteren Nachrichten wünschen, können Sie sich hier <a href="${escapeHtml(unsubscribeUrl)}" style="color:#7A7F85;text-decoration:underline;">abmelden</a>.</p>`
@@ -173,6 +197,7 @@ export function buildPersonalCampaignEmail({
     ${imageHtml}
     ${inlineBookingHtml}
     ${signatureHtml}
+    ${socialHtml}
     ${unsubHtml}
   </div>
 </body>
@@ -183,6 +208,7 @@ export function buildPersonalCampaignEmail({
     ...paragraphs,
     inlineBookingText,
     signatureText,
+    socialText,
     unsubText,
   ]
     .filter(Boolean)
@@ -194,6 +220,7 @@ export function buildPersonalCampaignEmail({
 export async function sendBrevoEmail({
   toEmail,
   toName = '',
+  fromEmail = '',
   subject,
   htmlContent,
   textContent = '',
@@ -214,7 +241,7 @@ export async function sendBrevoEmail({
   const payload = {
     sender: {
       name: config.email.emailFromName || 'Alpha Kosmetik',
-      email: config.email.emailFrom || 'info@alpha-kosmetik.ch',
+      email: String(fromEmail || config.email.emailFrom || 'info@alpha-kosmetik.ch').trim(),
     },
     to: [
       {
@@ -298,6 +325,7 @@ export async function sendTestAdminEmail(overrideEmail = '') {
 
   await sendBrevoEmail({
     toEmail: targetEmail,
+    fromEmail: config.email.alertEmailFrom,
     subject: 'Alpha Kosmetik: Test-E-Mail funktioniert',
     htmlContent,
     textContent: `Alpha Kosmetik: Ihre E-Mail-Zustellung über Brevo funktioniert. Dashboard: ${dashboardUrl}`,
@@ -386,6 +414,7 @@ export async function sendAdminPostNotification({ post, eventKind, errorMessage 
   try {
     await sendBrevoEmail({
       toEmail: config.email.alertEmailTo,
+      fromEmail: config.email.alertEmailFrom,
       subject,
       htmlContent,
       textContent,

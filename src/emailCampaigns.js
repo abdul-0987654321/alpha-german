@@ -460,6 +460,7 @@ export async function processDueEmailCampaigns({ targetCampaignId = '' } = {}) {
         });
         sendBrevoEmail({
           toEmail: config.email.alertEmailTo,
+          fromEmail: config.email.alertEmailFrom,
           subject: summarySubject,
           htmlContent: summaryHtml,
         }).catch((err) => {
