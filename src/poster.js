@@ -283,36 +283,59 @@ function buildTemplate8Svg({ title, subtitle }) {
   const headline = layoutTextBlock(quoteText, {
     maxWidth: 880,
     maxLines: 5,
-    startFontSize: 76,
+    startFontSize: 78,
     minFontSize: 38,
     lineHeight: 1.2,
     isSerif: true,
     fontWeight: 600,
   });
 
-  const sub = layoutTextBlock(subText, {
-    maxWidth: 840,
-    maxLines: 2,
-    startFontSize: 34,
-    minFontSize: 22,
-    lineHeight: 1.32,
+  // Dynamically choose starting review/subtitle size based on length & remaining vertical canvas
+  const subLen = String(subText).trim().length;
+  const subStartFontSize = subLen <= 55 ? 38 : subLen <= 160 ? 34 : 30;
+
+  let sub = layoutTextBlock(subText, {
+    maxWidth: 860,
+    maxLines: 8,
+    startFontSize: subStartFontSize,
+    minFontSize: 24,
+    lineHeight: 1.34,
     isSerif: false,
     fontWeight: 500,
   });
 
-  const headlineBlockHeight =
-    (headline.lines.length - 1) * headline.lineHeightPx + headline.fontSize * 0.9;
-  const subBlockHeight =
-    sub.lines.length > 0
-      ? (sub.lines.length - 1) * sub.lineHeightPx + sub.fontSize * 0.9
-      : 0;
-  const gap = sub.lines.length > 0 ? 36 : 0;
-  const totalContentHeight = headlineBlockHeight + gap + subBlockHeight;
+  const calcHeights = (hBlock, sBlock) => {
+    const hHeight =
+      hBlock.lines.length > 0
+        ? (hBlock.lines.length - 1) * hBlock.lineHeightPx + hBlock.fontSize * 0.9
+        : 0;
+    const sHeight =
+      sBlock.lines.length > 0
+        ? (sBlock.lines.length - 1) * sBlock.lineHeightPx + sBlock.fontSize * 0.9
+        : 0;
+    const gap = hBlock.lines.length > 0 && sBlock.lines.length > 0 ? 34 : 0;
+    return { hHeight, sHeight, gap, total: hHeight + gap + sHeight };
+  };
 
-  const blockTop = Math.max(245, Math.round(545 - totalContentHeight / 2));
+  let metrics = calcHeights(headline, sub);
+  // If both headline and review are very long, step subtitle font down slightly so it never touches the red footer line
+  while (metrics.total > 625 && sub.fontSize > 24) {
+    sub = layoutTextBlock(subText, {
+      maxWidth: 860,
+      maxLines: 8,
+      startFontSize: sub.fontSize - 2,
+      minFontSize: 24,
+      lineHeight: 1.32,
+      isSerif: false,
+      fontWeight: 500,
+    });
+    metrics = calcHeights(headline, sub);
+  }
+
+  const blockTop = Math.max(225, Math.min(460, Math.round(545 - metrics.total / 2)));
   const headlineStartY = Math.round(blockTop + headline.fontSize * 0.8);
-  const subStartY = Math.round(blockTop + headlineBlockHeight + gap + sub.fontSize * 0.8);
-  const quoteMarkY = Math.max(185, blockTop - 32);
+  const subStartY = Math.round(blockTop + metrics.hHeight + metrics.gap + sub.fontSize * 0.8);
+  const quoteMarkY = Math.max(175, blockTop - 34);
 
   return `<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1080">
   <rect width="1080" height="1080" fill="${COLORS.offWhite}"/>
@@ -354,7 +377,7 @@ function buildTemplate1OverlaySvg({ title, subtitle }) {
     maxWidth: 936,
     maxLines: 2,
     startFontSize: 72,
-    minFontSize: 38,
+    minFontSize: 36,
     lineHeight: 1.14,
     isSerif: true,
     fontWeight: 700,
@@ -362,18 +385,18 @@ function buildTemplate1OverlaySvg({ title, subtitle }) {
 
   const sub = layoutTextBlock(subText, {
     maxWidth: 575,
-    maxLines: headline.lines.length === 1 ? 2 : 1,
+    maxLines: 2,
     startFontSize: 32,
-    minFontSize: 22,
-    lineHeight: 1.24,
+    minFontSize: 20,
+    lineHeight: 1.22,
     isSerif: false,
     fontWeight: 400,
   });
 
-  const headlineStartY = headline.lines.length === 1 ? 886 : 864;
+  const headlineStartY = headline.lines.length === 1 ? 884 : 860;
   const lastHeadlineBaseline =
     headlineStartY + Math.max(0, headline.lines.length - 1) * headline.lineHeightPx;
-  const subStartY = Math.min(1018, lastHeadlineBaseline + 54);
+  const subStartY = Math.min(1002, lastHeadlineBaseline + 50);
 
   return `<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1080">
   <!-- White outer frame borders around central photo (56, 56, 968, 728) -->
@@ -514,18 +537,18 @@ function buildTemplate3Svg({ title, subtitle }) {
     maxWidth: 936,
     maxLines: 3,
     startFontSize: 76,
-    minFontSize: 38,
+    minFontSize: 36,
     lineHeight: 1.15,
     isSerif: true,
     fontWeight: 700,
   });
 
   const sub = layoutTextBlock(subText, {
-    maxWidth: 396,
-    maxLines: 6,
+    maxWidth: 400,
+    maxLines: 8,
     startFontSize: 34,
-    minFontSize: 22,
-    lineHeight: 1.34,
+    minFontSize: 21,
+    lineHeight: 1.32,
     isSerif: false,
     fontWeight: 400,
   });
